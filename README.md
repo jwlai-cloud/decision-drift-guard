@@ -1,0 +1,43 @@
+# Decision Drift Guard
+
+Your decisions, checked on every change. See `docs/PRD.md` and `docs/adr/`.
+
+## Try it (judge steps)
+
+1. Install the app on Jira and on Confluence.
+2. In Confluence, open **Apps → Decision Drift Guard** and click **Load demo data**. You need to be a site admin.
+3. Open the linked work item. It has a comment from the app. Open the **Decision Drift Guard** panel from the apps button under the title.
+4. Create your own work item in project **DDGD** that adds MongoDB. A comment appears within about 10 seconds.
+5. In the panel, try **Request exception** (creates a draft page under the decision) or **Not a conflict**.
+6. On any decision page: **••• → Apps → Create guardrails**.
+
+## Develop
+
+Forge CLI 15 needs Node 22.23.4 or newer.
+
+```bash
+npm install          # at the repo root
+npm test             # at the repo root
+cd apps/decision-drift-guard
+forge lint
+forge deploy -e development
+forge install --upgrade --demo-site -p Jira -e development
+forge install --upgrade --demo-site -p Confluence -e development
+forge logs -e development --since 15m
+```
+
+- A scope change is a major version: add `--approve MAJOR_VERSION_RULE` to `forge deploy`, then upgrade both installs.
+- Every model call costs money. There is no free allowance. The cap is 50 calls per install per day (`src/jobs.js`).
+
+## Where things are
+
+| Path | What |
+|---|---|
+| `manifest.yml` | Modules, scopes, storage |
+| `src/index.js` | Resolvers, Jira trigger, async consumer |
+| `src/jobs.js` | The two model jobs: extract guardrails, check a work item |
+| `src/lib/` | Plain logic with unit tests: scope filter, quote rule, prompts |
+| `src/store.js` | Guardrails (Jira project property), checks and jobs (Forge storage) |
+| `src/demo.js` | Load demo data |
+| `src/frontend/` | UI Kit screens: guardrails modal, issue panel, home page |
+| `../../packages/shared/llm` | `@forge/llm` wrapper shared by all apps |
