@@ -1,0 +1,81 @@
+// The two model-backed jobs. Both run in the async consumer, not in a UI resolver
+// (UI resolvers time out at 25 s; the consumer has 300 s).
+import { chat } from '@forge/llm';
+import { Queue } from '@forge/events';
+import { createLlm, MODELS, hash } from '@codegeist/llm';
+import { asApp, getIssue } from './atlassian.js';
+import { kvs, getCheck, setCheck, setJob, guardrailsForProject } from './store.js';
+import { issueText } from './lib/text.js';
+import { inScope } from './lib/scope.js';
+import { EXTRACT_SYSTEM, extractUser, validateProposals, verifyProposals, fallbackProposals } from './lib/extract.js';
+import { CHECK_SYSTEM, checkUser, validateCheck, resolveCheck } from './lib/check.js';
+
+const llm = createLlm({ chat, store: kvs });
+const queue = new Queue({ key: 'ddg-jobs' });
+
+export const enqueue = (body, delayInSeconds) => queue.push({ body, ...(delayInSeconds ? { delayInSeconds } : {}) });
+
+// Everything a check depends on. `hash` changes when the text, the guardrails in
+// scope or their "not a conflict" rulings change.
+export async function issueState(issueId) {
+  const issue = await getIssue(asApp(), issueId);
+  const text = issueText(issue.summary, issue.description);
+  const guardrails = (await guardrailsForProject(issue.projectKey))
+    .filter((g) => inScope(g, issue))
+    .sort((a, b) => a.id.localeCompare(b.id));
+  const fingerprint = guardrails.map((g) => `${g.id}:${(g.dismissReasons ?? []).length}`).join(',');
+  return { issue, text, guardrails, hash: hash(`${text}|${fingerprint}`) };
+}
+
+export async function runCheck(issueId) {
+  const { issue, text, guardrails, hash: stateHash } = await issueState(issueId);
+  const previous = await getCheck(issue.id);
+  if (previous && previous.hash === stateHash && previous.status !== 'pending') return previous; // already checked
+
+  const base = { hash: stateHash, issueKey: issue.key, checkedAt: new Date().toISOString() };
+  if (!guardrails.length) {
+    const check = { ...base, status: 'clear', note: 'No guardrails cover this work item.' };
+    await setCheck(issue.id, check);
+    return check;
+  }
+
+  const { value, source, reason } = await llm({
+    model: MODELS.default,
+    system: CHECK_SYSTEM,
+    user: checkUser(text, guardrails),
+    validate: validateCheck,
+    fallback: () => ({ conflict: false, guardrailId: '', issueQuote: '', reason: '' }),
+  });
+  const conflict = resolveCheck(value, guardrails, text);
+  const check = conflict
+    ? { ...base, status: 'conflict', ...conflict, source }
+    : {
+        ...base,
+        status: 'clear',
+        source,
+        note:
+          source === 'fallback'
+            ? `Could not check this work item (${reason}). Use "Check again" later.`
+            : `Checked against ${guardrails.length} guardrail${guardrails.length === 1 ? '' : 's'}. No conflict.`,
+      };
+  await setCheck(issue.id, check);
+  console.log(`check ${issue.key}: ${check.status} (${source}${reason ? `: ${reason}` : ''})`);
+  return check;
+}
+
+export async function runExtract({ jobId, page, projectKeys }) {
+  const { value, source, reason } = await llm({
+    model: MODELS.long,
+    system: EXTRACT_SYSTEM,
+    user: extractUser(page, projectKeys),
+    validate: validateProposals,
+    fallback: () => fallbackProposals(page.text),
+    timeoutMs: 240_000,
+  });
+  const proposals = verifyProposals(value.guardrails, page.text).map((p) => ({
+    ...p,
+    projectKey: projectKeys.includes(p.projectKey) ? p.projectKey : '',
+  }));
+  console.log(`extract page ${page.id}: ${proposals.length}/${value.guardrails.length} kept (${source}${reason ? `: ${reason}` : ''})`);
+  await setJob(jobId, { status: 'done', proposals, dropped: value.guardrails.length - proposals.length, source, reason });
+}

@@ -1,0 +1,159 @@
+import React, { useEffect, useState } from 'react';
+import ForgeReconciler, { Text, Stack, Inline, Button, Link, SectionMessage, Spinner, TextArea, Heading, Lozenge, Em } from '@forge/react';
+import { invoke } from '@forge/bridge';
+
+const App = () => {
+  const [state, setState] = useState(null);
+  const [error, setError] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [dismissing, setDismissing] = useState(false);
+  const [reason, setReason] = useState('');
+
+  const run = async (name, payload) => {
+    setBusy(true);
+    setError(null);
+    try {
+      setState(await invoke(name, payload));
+    } catch (e) {
+      setError(e.message ?? String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  useEffect(() => {
+    run('getPanel');
+  }, []);
+
+  // Poll while a check is running.
+  const pending = state?.check?.status === 'pending';
+  useEffect(() => {
+    if (!pending) return undefined;
+    const timer = setInterval(() => invoke('getPanel').then(setState).catch(() => {}), 3000);
+    return () => clearInterval(timer);
+  }, [pending]);
+
+  if (!state && !error) return <Spinner label="Loading" />;
+  const { check, guardrail, guardrailsInScope } = state ?? {};
+
+  return (
+    <Stack space="space.150">
+      {error && (
+        <SectionMessage appearance="error" title="Something went wrong">
+          <Text>{error}</Text>
+        </SectionMessage>
+      )}
+
+      {pending && (
+        <Inline space="space.100" alignBlock="center">
+          <Spinner label="Checking" />
+          <Text>Checking this work item against {guardrailsInScope} guardrail{guardrailsInScope === 1 ? '' : 's'}…</Text>
+        </Inline>
+      )}
+
+      {check?.status === 'clear' && (
+        <SectionMessage appearance="success" title="No conflict with team decisions">
+          <Text>{check.note}</Text>
+        </SectionMessage>
+      )}
+
+      {check?.status === 'dismissed' && (
+        <SectionMessage appearance="information" title="Marked as not a conflict">
+          <Text>Guardrail: {guardrail?.text}</Text>
+          <Text>Reason: {check.dismissReason}</Text>
+          <Text>
+            <Em>Future checks against this guardrail take this reason into account.</Em>
+          </Text>
+        </SectionMessage>
+      )}
+
+      {check?.status === 'conflict' && (
+        <Stack space="space.150">
+          <SectionMessage appearance="warning" title={`Conflicts with ${guardrail?.pageTitle ?? 'a team decision'}`}>
+            <Text>{check.reason}</Text>
+          </SectionMessage>
+          <Stack space="space.050">
+            <Heading as="h4">Guardrail</Heading>
+            <Text>{guardrail?.text}</Text>
+          </Stack>
+          <Stack space="space.050">
+            <Heading as="h4">The decision says</Heading>
+            <Text>
+              <Em>“{guardrail?.quote}”</Em>
+            </Text>
+            {guardrail?.pageUrl && (
+              <Text>
+                <Link href={guardrail.pageUrl} openNewTab>
+                  {guardrail.pageTitle || 'Open the decision page'}
+                </Link>
+              </Text>
+            )}
+          </Stack>
+          <Stack space="space.050">
+            <Heading as="h4">This work item says</Heading>
+            <Text>
+              <Em>“{check.issueQuote}”</Em>
+            </Text>
+          </Stack>
+
+          {check.exception ? (
+            <SectionMessage appearance="discovery" title="Exception requested">
+              <Text>
+                <Link href={check.exception.url} openNewTab>
+                  {check.exception.title}
+                </Link>{' '}
+                <Lozenge>Draft</Lozenge>
+              </Text>
+            </SectionMessage>
+          ) : null}
+
+          {dismissing ? (
+            <Stack space="space.100">
+              <Text>Why is this not a conflict? The reason is used in future checks.</Text>
+              <TextArea value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. This ticket removes MongoDB, it does not add it." />
+              <Inline space="space.100">
+                <Button appearance="primary" isDisabled={busy || !reason.trim()} onClick={() => run('dismiss', { reason }).then(() => setDismissing(false))}>
+                  Save reason
+                </Button>
+                <Button appearance="subtle" onClick={() => setDismissing(false)}>
+                  Cancel
+                </Button>
+              </Inline>
+            </Stack>
+          ) : (
+            <Stack space="space.100">
+              <Text>Three ways out:</Text>
+              <Inline space="space.100" shouldWrap>
+                <Button appearance="primary" isDisabled={busy} onClick={() => run('recheck')}>
+                  I changed the work: check again
+                </Button>
+                {!check.exception && (
+                  <Button isDisabled={busy} onClick={() => run('requestException')}>
+                    Request exception
+                  </Button>
+                )}
+                <Button isDisabled={busy} onClick={() => setDismissing(true)}>
+                  Not a conflict
+                </Button>
+              </Inline>
+            </Stack>
+          )}
+        </Stack>
+      )}
+
+      {check && check.status !== 'conflict' && !pending && (
+        <Inline>
+          <Button appearance="subtle" isDisabled={busy} onClick={() => run('recheck')}>
+            Check again
+          </Button>
+        </Inline>
+      )}
+    </Stack>
+  );
+};
+
+ForgeReconciler.render(
+  <React.StrictMode>
+    <App />
+  </React.StrictMode>,
+);

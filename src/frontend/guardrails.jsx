@@ -1,0 +1,156 @@
+import React, { useEffect, useState } from 'react';
+import ForgeReconciler, { Text, Stack, Inline, Box, Button, SectionMessage, Spinner, Textfield, Heading, Label, Em, Lozenge } from '@forge/react';
+import { invoke, view } from '@forge/bridge';
+
+const App = () => {
+  const [info, setInfo] = useState(null); // { jobId, projectKeys, existing, page }
+  const [items, setItems] = useState(null); // editable proposals
+  const [job, setJob] = useState(null);
+  const [error, setError] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const [result, setResult] = useState(null);
+
+  useEffect(() => {
+    invoke('startExtract')
+      .then(setInfo)
+      .catch((e) => setError(e.message ?? String(e)));
+  }, []);
+
+  // Poll the extraction job.
+  useEffect(() => {
+    if (!info || items) return undefined;
+    const timer = setInterval(async () => {
+      const j = await invoke('getJob', { jobId: info.jobId }).catch(() => null);
+      if (!j || j.status === 'pending') return;
+      clearInterval(timer);
+      if (j.status === 'error') return setError(j.error);
+      setJob(j);
+      const only = info.projectKeys.length === 1 ? info.projectKeys[0] : '';
+      setItems(j.proposals.map((p, i) => ({ ...p, n: i, projectKey: p.projectKey || only, components: p.components.join(', '), labels: p.labels.join(', ') })));
+    }, 2500);
+    return () => clearInterval(timer);
+  }, [info, items]);
+
+  const edit = (n, field, value) => setItems((list) => list.map((it) => (it.n === n ? { ...it, [field]: value } : it)));
+  const drop = (n) => setItems((list) => list.filter((it) => it.n !== n));
+
+  const save = async () => {
+    setSaving(true);
+    setError(null);
+    try {
+      setResult(await invoke('saveGuardrails', { items }));
+    } catch (e) {
+      setError(e.message ?? String(e));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (result) {
+    return (
+      <Stack space="space.200">
+        <SectionMessage appearance="success" title={`${result.saved} guardrail${result.saved === 1 ? '' : 's'} saved`}>
+          <Text>New and changed Jira work items in scope are now checked against {result.saved === 1 ? 'it' : 'them'}.</Text>
+          {result.rejected.length > 0 && <Text>Not saved (no project, or quote not on the page): {result.rejected.join('; ')}</Text>}
+        </SectionMessage>
+        <Inline>
+          <Button appearance="primary" onClick={() => view.close()}>
+            Done
+          </Button>
+        </Inline>
+      </Stack>
+    );
+  }
+
+  const missingScope = (items ?? []).some((it) => !it.projectKey.trim());
+
+  return (
+    <Stack space="space.200">
+      <Heading as="h2">Create guardrails{info ? ` from “${info.page.title}”` : ''}</Heading>
+      {error && (
+        <SectionMessage appearance="error" title="Something went wrong">
+          <Text>{error}</Text>
+        </SectionMessage>
+      )}
+      {info?.existing?.length > 0 && (
+        <SectionMessage appearance="information" title={`This page already has ${info.existing.length} active guardrail${info.existing.length === 1 ? '' : 's'}`}>
+          {info.existing.map((g) => (
+            <Text key={g.id}>
+              {g.text} <Lozenge>{g.projectKey}</Lozenge>
+            </Text>
+          ))}
+        </SectionMessage>
+      )}
+      {!items && !error && (
+        <Inline space="space.100" alignBlock="center">
+          <Spinner label="Reading" />
+          <Text>Reading the page and proposing guardrails. This can take up to a minute.</Text>
+        </Inline>
+      )}
+      {items && job?.source === 'fallback' && (
+        <SectionMessage appearance="warning" title="The model was not available">
+          <Text>These proposals are sentences from the page that read like rules. Edit them before saving.</Text>
+        </SectionMessage>
+      )}
+      {items && items.length === 0 && (
+        <SectionMessage appearance="information" title="No guardrails proposed">
+          <Text>No clear decision with an exact quote was found on this page.</Text>
+        </SectionMessage>
+      )}
+      {items && items.length > 0 && (
+        <Text>
+          Confirm, edit or drop each one. Only confirmed guardrails are checked.
+          {job?.dropped > 0 ? ` ${job.dropped} proposal${job.dropped === 1 ? ' was' : 's were'} dropped because the quote was not on the page word for word.` : ''}
+          {info.projectKeys.length > 0 ? ` Jira projects: ${info.projectKeys.join(', ')}.` : ''}
+        </Text>
+      )}
+      {(items ?? []).map((it) => (
+        <Box key={it.n} padding="space.150" backgroundColor="color.background.neutral">
+          <Stack space="space.100">
+            <Label labelFor={`text-${it.n}`}>Guardrail</Label>
+            <Textfield id={`text-${it.n}`} value={it.text} onChange={(e) => edit(it.n, 'text', e.target.value)} />
+            <Text>
+              From the page: <Em>“{it.quote}”</Em>
+            </Text>
+            <Inline space="space.100" alignBlock="end">
+              <Stack space="space.050">
+                <Label labelFor={`project-${it.n}`}>Jira project key (required)</Label>
+                <Textfield id={`project-${it.n}`} value={it.projectKey} onChange={(e) => edit(it.n, 'projectKey', e.target.value)} placeholder="e.g. PAY" />
+              </Stack>
+              <Stack space="space.050">
+                <Label labelFor={`components-${it.n}`}>Components (optional)</Label>
+                <Textfield id={`components-${it.n}`} value={it.components} onChange={(e) => edit(it.n, 'components', e.target.value)} placeholder="comma separated" />
+              </Stack>
+              <Stack space="space.050">
+                <Label labelFor={`labels-${it.n}`}>Labels (optional)</Label>
+                <Textfield id={`labels-${it.n}`} value={it.labels} onChange={(e) => edit(it.n, 'labels', e.target.value)} placeholder="comma separated" />
+              </Stack>
+              <Button appearance="subtle" onClick={() => drop(it.n)}>
+                Drop
+              </Button>
+            </Inline>
+          </Stack>
+        </Box>
+      ))}
+      {items && (
+        <Inline space="space.100">
+          {items.length > 0 && (
+            <Button appearance="primary" isDisabled={saving || missingScope} onClick={save}>
+              {`Confirm ${items.length} guardrail${items.length === 1 ? '' : 's'}`}
+            </Button>
+          )}
+          <Button appearance="subtle" onClick={() => view.close()}>
+            Cancel
+          </Button>
+        </Inline>
+      )}
+      {items && missingScope && <Text>Every guardrail needs a Jira project key. A guardrail without a scope never fires.</Text>}
+    </Stack>
+  );
+};
+
+ForgeReconciler.render(
+  <React.StrictMode>
+    <App />
+  </React.StrictMode>,
+);
