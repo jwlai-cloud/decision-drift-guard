@@ -65,3 +65,23 @@ export async function createPage(client, { spaceId, parentId, title, storage, dr
   const base = p._links?.base ?? '';
   return { id: String(p.id), url: base + (p._links?.webui ?? ''), editUrl: base + (p._links?.editui ?? p._links?.webui ?? '') };
 }
+
+// Guardrails live in a Jira project property, not only in Forge storage.
+// Forge storage is split per Atlassian app: what the Confluence side writes, the Jira
+// side cannot read (ADR 0005). A project property is reachable from both through REST.
+// ponytail: one property holds all of a project's guardrails. Jira caps a property
+// value at 32,768 characters (about 40 guardrails). Split by page if a project outgrows it.
+const PROPERTY = 'ddg-guardrails';
+
+export async function readProjectGuardrails(client, projectKey) {
+  try {
+    const p = await jira(client, route`/rest/api/3/project/${projectKey}/properties/${PROPERTY}`);
+    return Array.isArray(p?.value?.guardrails) ? p.value.guardrails : [];
+  } catch (e) {
+    if (e.status === 404) return [];
+    throw e;
+  }
+}
+
+export const writeProjectGuardrails = (client, projectKey, guardrails) =>
+  jira(client, route`/rest/api/3/project/${projectKey}/properties/${PROPERTY}`, { method: 'PUT', body: { guardrails } });

@@ -3,7 +3,6 @@
 import { asUser, route, jira, confluence, getPage, createPage } from './atlassian.js';
 import { saveGuardrail } from './store.js';
 import { storageToText, containsVerbatim } from './lib/text.js';
-import { enqueue } from './jobs.js';
 
 const SPACE_KEY = 'DDGDEMO';
 const PROJECT_KEY = 'DDGD';
@@ -108,7 +107,7 @@ export async function demoIssue({ siteUrl }) {
       },
     },
   });
-  // The issue-created trigger also fires. This push covers a slow trigger; the cache makes the repeat free.
-  await enqueue({ type: 'check', issueId: issue.id }, 5);
+  // No check is started here: this code runs on the Confluence side, whose storage the Jira
+  // side cannot read. The issue-created trigger and the issue panel do the check.
   return { issueKey: issue.key, issueUrl: `${siteUrl}/browse/${issue.key}` };
 }

@@ -1,12 +1,34 @@
-// Forge storage. Guardrails are a Custom Entity (ADR 0001); checks and jobs are plain keys.
+// Guardrails: the shared copy is a Jira project property (read by the Jira side, ADR 0005).
+// The Confluence side also keeps a Custom Entity copy, used to list a page's guardrails.
+// Checks and jobs are plain keys in the storage of the product that owns them.
 import { randomUUID } from 'node:crypto';
 import { kvs, WhereConditions } from '@forge/kvs';
+import { asApp, asUser, readProjectGuardrails, writeProjectGuardrails } from './atlassian.js';
 
 const guardrails = () => kvs.entity('guardrail');
 const withId = ({ key, value }) => ({ id: key, ...value });
 
+// Read-change-write of the project property. Tries as the app, then as the user
+// (the app user may lack "Administer projects" on some projects).
+// ponytail: no locking; two saves in the same second can lose one. Fine for one lead confirming.
+async function updateProject(projectKey, change) {
+  let lastError;
+  for (const client of [asApp, asUser]) {
+    try {
+      const next = change(await readProjectGuardrails(client(), projectKey));
+      await writeProjectGuardrails(client(), projectKey, next);
+      return;
+    } catch (e) {
+      lastError = e;
+      if (![401, 403].includes(e.status)) throw e;
+    }
+  }
+  throw lastError;
+}
+
+// Called from the Confluence side.
 export async function saveGuardrail(g, id = `g-${randomUUID()}`) {
-  await guardrails().set(id, {
+  const value = {
     text: g.text,
     quote: g.quote,
     pageId: String(g.pageId),
@@ -18,14 +40,23 @@ export async function saveGuardrail(g, id = `g-${randomUUID()}`) {
     status: g.status ?? 'active',
     dismissReasons: g.dismissReasons ?? [],
     createdAt: g.createdAt ?? new Date().toISOString(),
-  });
+  };
+  await updateProject(g.projectKey, (list) => [...list.filter((x) => x.id !== id), { id, ...value }]);
+  await guardrails().set(id, value);
   return id;
 }
 
-export async function getGuardrail(id) {
-  const value = await guardrails().get(id);
-  return value ? { id, ...value } : undefined;
+// Called from the Jira side.
+export const guardrailsForProject = (projectKey) => readProjectGuardrails(asApp(), projectKey);
+
+export async function getGuardrail(projectKey, id) {
+  return (await guardrailsForProject(projectKey)).find((g) => g.id === id);
 }
+
+export const addDismissReason = (projectKey, id, entry) =>
+  updateProject(projectKey, (list) =>
+    list.map((g) => (g.id === id ? { ...g, dismissReasons: [...(g.dismissReasons ?? []), entry].slice(-10) } : g)),
+  );
 
 async function queryBy(index, value) {
   const out = [];
@@ -42,15 +73,7 @@ async function queryBy(index, value) {
   return out;
 }
 
-export const guardrailsForProject = (projectKey) => queryBy('projectKey', projectKey);
 export const guardrailsForPage = (pageId) => queryBy('pageId', String(pageId));
-
-export async function addDismissReason(id, entry) {
-  const g = await getGuardrail(id);
-  if (!g) return;
-  const { id: _, ...value } = g;
-  await guardrails().set(id, { ...value, dismissReasons: [...(g.dismissReasons ?? []), entry].slice(-20) });
-}
 
 export const getCheck = (issueId) => kvs.get(`check:${issueId}`);
 export const setCheck = (issueId, check) => kvs.set(`check:${issueId}`, check);

@@ -10,7 +10,8 @@ import { inScope } from './lib/scope.js';
 import { EXTRACT_SYSTEM, extractUser, validateProposals, verifyProposals, fallbackProposals } from './lib/extract.js';
 import { CHECK_SYSTEM, checkUser, validateCheck, resolveCheck } from './lib/check.js';
 
-const llm = createLlm({ chat, store: kvs });
+// 50 model calls per install per day keeps a runaway loop to a few dollars at most.
+const llm = createLlm({ chat, store: kvs, dailyCap: 50 });
 const queue = new Queue({ key: 'ddg-jobs' });
 
 export const enqueue = (body, delayInSeconds) => queue.push({ body, ...(delayInSeconds ? { delayInSeconds } : {}) });
@@ -20,7 +21,8 @@ export const enqueue = (body, delayInSeconds) => queue.push({ body, ...(delayInS
 export async function issueState(issueId) {
   const issue = await getIssue(asApp(), issueId);
   const text = issueText(issue.summary, issue.description);
-  const guardrails = (await guardrailsForProject(issue.projectKey))
+  const all = await guardrailsForProject(issue.projectKey);
+  const guardrails = all
     .filter((g) => inScope(g, issue))
     .sort((a, b) => a.id.localeCompare(b.id));
   const fingerprint = guardrails.map((g) => `${g.id}:${(g.dismissReasons ?? []).length}`).join(',');
@@ -32,7 +34,7 @@ export async function runCheck(issueId) {
   const previous = await getCheck(issue.id);
   if (previous && previous.hash === stateHash && previous.status !== 'pending') return previous; // already checked
 
-  const base = { hash: stateHash, issueKey: issue.key, checkedAt: new Date().toISOString() };
+  const base = { hash: stateHash, issueKey: issue.key, projectKey: issue.projectKey, checkedAt: new Date().toISOString() };
   if (!guardrails.length) {
     const check = { ...base, status: 'clear', note: 'No guardrails cover this work item.' };
     await setCheck(issue.id, check);

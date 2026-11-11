@@ -47,7 +47,12 @@ resolver.define('saveGuardrails', async ({ payload, context }) => {
       rejected.push(g.text || '(empty)');
       continue;
     }
-    saved.push(await saveGuardrail({ ...g, pageId: page.id, pageTitle: page.title, pageUrl: page.url }));
+    try {
+      saved.push(await saveGuardrail({ ...g, pageId: page.id, pageTitle: page.title, pageUrl: page.url }));
+    } catch (e) {
+      console.warn(`could not save guardrail for project ${g.projectKey}: ${e.message}`);
+      rejected.push(`${g.text} (project ${g.projectKey} not found or not writable)`);
+    }
   }
   return { saved: saved.length, rejected };
 });
@@ -59,11 +64,11 @@ async function panelState(issueId, { force = false } = {}) {
   let check = await getCheck(state.issue.id);
   const stalePending = check?.status === 'pending' && Date.now() - Date.parse(check.checkedAt) > STALE_MS;
   if (force || !check || check.hash !== state.hash || stalePending) {
-    check = { status: 'pending', hash: state.hash, issueKey: state.issue.key, checkedAt: new Date().toISOString() };
+    check = { status: 'pending', hash: state.hash, issueKey: state.issue.key, projectKey: state.issue.projectKey, checkedAt: new Date().toISOString() };
     await setCheck(state.issue.id, check);
     await enqueue({ type: 'check', issueId: state.issue.id });
   }
-  const guardrail = check.guardrailId ? await getGuardrail(check.guardrailId) : undefined;
+  const guardrail = check.guardrailId ? state.guardrails.find((g) => g.id === check.guardrailId) ?? (await getGuardrail(state.issue.projectKey, check.guardrailId)) : undefined;
   return { check, guardrail, guardrailsInScope: state.guardrails.length };
 }
 
@@ -82,7 +87,7 @@ resolver.define('dismiss', async ({ payload, context }) => {
   if (!reason) throw new Error('Give a reason.');
   const check = await getCheck(issueId);
   if (check?.status !== 'conflict') throw new Error('No open conflict to dismiss.');
-  await addDismissReason(check.guardrailId, { issueKey: check.issueKey, reason, by: context.accountId, at: new Date().toISOString() });
+  await addDismissReason(check.projectKey, check.guardrailId, { issueKey: check.issueKey, reason, by: context.accountId, at: new Date().toISOString() });
   // The new ruling changes the state hash, so mark this result with the new hash to keep it dismissed.
   const state = await issueState(issueId);
   await setCheck(issueId, { ...check, status: 'dismissed', dismissReason: reason, hash: state.hash });
@@ -94,7 +99,7 @@ resolver.define('requestException', async ({ context }) => {
   const check = await getCheck(issueId);
   if (check?.status !== 'conflict') throw new Error('No open conflict.');
   if (check.exception) return panelState(issueId);
-  const guardrail = await getGuardrail(check.guardrailId);
+  const guardrail = await getGuardrail(check.projectKey, check.guardrailId);
   if (!guardrail) throw new Error('Guardrail not found.');
   const decision = await getPage(asUser(), guardrail.pageId);
   const issueUrl = `${decision.siteUrl}/browse/${check.issueKey}`;
