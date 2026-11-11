@@ -110,7 +110,7 @@ const App = () => {
           {dismissing ? (
             <Stack space="space.100">
               <Text>Why is this not a conflict? The reason is used in future checks.</Text>
-              <TextArea value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. This ticket removes MongoDB, it does not add it." />
+              <TextArea defaultValue={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. This ticket removes MongoDB, it does not add it." />
               <Inline space="space.100">
                 <Button appearance="primary" isDisabled={busy || !reason.trim()} onClick={() => run('dismiss', { reason }).then(() => setDismissing(false))}>
                   Save reason

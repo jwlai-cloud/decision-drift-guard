@@ -108,22 +108,22 @@ const App = () => {
         <Box key={it.n} padding="space.150" backgroundColor="color.background.neutral">
           <Stack space="space.100">
             <Label labelFor={`text-${it.n}`}>Guardrail</Label>
-            <Textfield id={`text-${it.n}`} value={it.text} onChange={(e) => edit(it.n, 'text', e.target.value)} />
+            <Textfield id={`text-${it.n}`} defaultValue={it.text} onChange={(e) => edit(it.n, 'text', e.target.value)} />
             <Text>
               From the page: <Em>“{it.quote}”</Em>
             </Text>
             <Inline space="space.100" alignBlock="end">
               <Stack space="space.050">
                 <Label labelFor={`project-${it.n}`}>Jira project key (required)</Label>
-                <Textfield id={`project-${it.n}`} value={it.projectKey} onChange={(e) => edit(it.n, 'projectKey', e.target.value)} placeholder="e.g. PAY" />
+                <Textfield id={`project-${it.n}`} defaultValue={it.projectKey} onChange={(e) => edit(it.n, 'projectKey', e.target.value)} placeholder="e.g. PAY" />
               </Stack>
               <Stack space="space.050">
                 <Label labelFor={`components-${it.n}`}>Components (optional)</Label>
-                <Textfield id={`components-${it.n}`} value={it.components} onChange={(e) => edit(it.n, 'components', e.target.value)} placeholder="comma separated" />
+                <Textfield id={`components-${it.n}`} defaultValue={it.components} onChange={(e) => edit(it.n, 'components', e.target.value)} placeholder="comma separated" />
               </Stack>
               <Stack space="space.050">
                 <Label labelFor={`labels-${it.n}`}>Labels (optional)</Label>
-                <Textfield id={`labels-${it.n}`} value={it.labels} onChange={(e) => edit(it.n, 'labels', e.target.value)} placeholder="comma separated" />
+                <Textfield id={`labels-${it.n}`} defaultValue={it.labels} onChange={(e) => edit(it.n, 'labels', e.target.value)} placeholder="comma separated" />
               </Stack>
               <Button appearance="subtle" onClick={() => drop(it.n)}>
                 Drop
