@@ -64,7 +64,9 @@ async function panelState(issueId, { force = false } = {}) {
   let check = await getCheck(state.issue.id);
   const stalePending = check?.status === 'pending' && Date.now() - Date.parse(check.checkedAt) > STALE_MS;
   if (force || !check || check.hash !== state.hash || stalePending) {
-    check = { status: 'pending', hash: state.hash, issueKey: state.issue.key, projectKey: state.issue.projectKey, checkedAt: new Date().toISOString() };
+    // `prev` remembers the last real result so a recheck does not comment twice for the same flag.
+    const prev = check?.status === 'pending' ? check.prev : check && { status: check.status, guardrailId: check.guardrailId };
+    check = { status: 'pending', hash: state.hash, issueKey: state.issue.key, projectKey: state.issue.projectKey, checkedAt: new Date().toISOString(), prev };
     await setCheck(state.issue.id, check);
     await enqueue({ type: 'check', issueId: state.issue.id });
   }

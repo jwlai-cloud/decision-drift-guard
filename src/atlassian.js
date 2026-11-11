@@ -85,3 +85,19 @@ export async function readProjectGuardrails(client, projectKey) {
 
 export const writeProjectGuardrails = (client, projectKey, guardrails) =>
   jira(client, route`/rest/api/3/project/${projectKey}/properties/${PROPERTY}`, { method: 'PUT', body: { guardrails } });
+
+// Comment on a work item as the app. `parts` is a list of paragraphs; each paragraph is a
+// list of strings or { text, href } links.
+export function addComment(client, issueId, parts) {
+  const body = {
+    type: 'doc',
+    version: 1,
+    content: parts.map((p) => ({
+      type: 'paragraph',
+      content: p.map((x) =>
+        typeof x === 'string' ? { type: 'text', text: x } : { type: 'text', text: x.text, marks: [{ type: 'link', attrs: { href: x.href } }] },
+      ),
+    })),
+  };
+  return jira(client, route`/rest/api/3/issue/${issueId}/comment`, { body: { body } });
+}

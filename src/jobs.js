@@ -3,7 +3,7 @@
 import { chat } from '@forge/llm';
 import { Queue } from '@forge/events';
 import { createLlm, MODELS, hash } from '@codegeist/llm';
-import { asApp, getIssue } from './atlassian.js';
+import { asApp, getIssue, addComment } from './atlassian.js';
 import { kvs, getCheck, setCheck, setJob, guardrailsForProject } from './store.js';
 import { issueText } from './lib/text.js';
 import { inScope } from './lib/scope.js';
@@ -61,6 +61,18 @@ export async function runCheck(issueId) {
             : `Checked against ${guardrails.length} guardrail${guardrails.length === 1 ? '' : 's'}. No conflict.`,
       };
   await setCheck(issue.id, check);
+  // Tell people on the work item, once per new flag. The panel is collapsed until someone opens it.
+  const before = previous?.status === 'pending' ? previous.prev : previous;
+  if (conflict && !(before?.status === 'conflict' && before.guardrailId === conflict.guardrailId)) {
+    const g = guardrails.find((x) => x.id === conflict.guardrailId);
+    await addComment(asApp(), issue.id, [
+      ['Decision Drift Guard: this work item may conflict with a team decision.'],
+      ['Guardrail: ', g.text],
+      ['The decision says: \u201c', g.quote, '\u201d ', ...(g.pageUrl ? [{ text: g.pageTitle || 'Open the decision', href: g.pageUrl }] : [])],
+      ['This work item says: \u201c', conflict.issueQuote, '\u201d'],
+      ['Open the Decision Drift Guard panel on this work item to change the work, request an exception or mark it as not a conflict.'],
+    ]).catch((e) => console.warn(`could not comment on ${issue.key}: ${e.message}`));
+  }
   console.log(`check ${issue.key}: ${check.status} (${source}${reason ? `: ${reason}` : ''})`);
   return check;
 }
