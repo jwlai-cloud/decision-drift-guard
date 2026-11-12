@@ -19,3 +19,7 @@ The Decision agent runs on the hub's shared agent runtime, which is not in `vend
 - The scenarios replayed 10 of 10 against the hub's runtime source on 12 Nov (run from outside the repo). That proves the scenarios and the runtime agree, not that the model behaves this way.
 - No live pass rate yet. After an approved live run, replace each `recording` with the saved one and put the rate in the README.
 - The reply builders in the scenarios file copy the shape used by `@codegeist/agent/testing.js`. Switch to that import once the runtime is vendored.
+- Verdict wording is fixed by the prompt ("<KEY> conflicts with", "No conflict", "Could not check"), because the runtime's `answerIncludes` is a plain text match and "conflict" alone also matches "no conflict".
+- `expect.attempted` is this app's own field, checked in `scenarios.test.js`: the runtime only counts calls that worked. A live eval script must check it too.
+- The daily cap of 50 is shared with live evals. One live pass of 10 scenarios is 30 to 60 model calls, so raise the cap for that run or it stops early.
+- Not covered yet: a rejected draft step, and recorded argument types (only names and required keys are checked until replay runs in `npm test`).
