@@ -89,7 +89,7 @@ const App = () => {
         </SectionMessage>
       )}
       {info?.existing?.length > 0 && (
-        <SectionMessage appearance="information" title={`This page already has ${active.length} active guardrail${active.length === 1 ? '' : 's'}`}>
+        <SectionMessage appearance="information" title={active.length ? `This page already has ${active.length} active guardrail${active.length === 1 ? '' : 's'}` : 'All guardrails from this page are retired'}>
           {info.existing.map((g) => (
             <Inline key={g.id} space="space.100" alignBlock="center" spread="space-between">
               <Text>

@@ -16,5 +16,6 @@ Issue #4 asks for a way to retire or delete a guardrail from the UI. A guardrail
 
 - Old checks and comments that point to a retired guardrail still resolve.
 - There is no delete and no un-retire. To bring a guardrail back, confirm it again from the page; it gets a new ID.
-- Anyone who can open the modal on the page can retire its guardrails, the same as saving them.
+- Anyone who can open the modal on the page can retire its guardrails, the same as saving them. The write runs as the app first, so this includes guardrails scoped to a Jira project the person cannot see. Accepted: the decision page owns its guardrails.
+- The project property has no lock. A retire and a save or "not a conflict" ruling in the same second can undo each other. Accepted for the MVP; retire again if it happens.
 - A flagged work item only clears when its panel is next opened or the item is edited. Nothing rechecks open flags in the background.

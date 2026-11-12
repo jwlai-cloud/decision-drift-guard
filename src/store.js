@@ -3,7 +3,7 @@
 // Checks and jobs are plain keys in the storage of the product that owns them.
 import { randomUUID } from 'node:crypto';
 import { kvs, WhereConditions } from '@forge/kvs';
-import { retireIn } from './lib/scope.js';
+import { retireIn, assertOnPage } from './lib/scope.js';
 import { asApp, asUser, readProjectGuardrails, writeProjectGuardrails } from './atlassian.js';
 
 const guardrails = () => kvs.entity('guardrail');
@@ -11,7 +11,8 @@ const withId = ({ key, value }) => ({ id: key, ...value });
 
 // Read-change-write of the project property. Tries as the app, then as the user
 // (the app user may lack "Administer projects" on some projects).
-// ponytail: no locking; two saves in the same second can lose one. Fine for one lead confirming.
+// ponytail: no locking; two writes (save, retire, dismiss) in the same second can lose one.
+// Fine for one lead confirming. Add a re-read and retry if teams hit it.
 async function updateProject(projectKey, change) {
   let lastError;
   for (const client of [asApp, asUser]) {
@@ -62,8 +63,7 @@ export const addDismissReason = (projectKey, id, entry) =>
 // Called from the Confluence side. `pageId` is the page the caller is on: a guardrail
 // can only be retired from its own decision page.
 export async function retireGuardrail(id, pageId) {
-  const g = await guardrails().get(id);
-  if (!g || g.pageId !== String(pageId)) throw new Error('Guardrail not found on this page.');
+  const g = assertOnPage(await guardrails().get(id), pageId);
   await updateProject(g.projectKey, (list) => retireIn(list, id));
   await guardrails().set(id, { ...g, status: 'retired' });
 }

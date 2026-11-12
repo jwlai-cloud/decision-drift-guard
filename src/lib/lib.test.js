@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { containsVerbatim, storageToText, adfToText, issueText } from './text.js';
-import { shouldCheck, inScope, retireIn } from './scope.js';
+import { shouldCheck, inScope, retireIn, assertOnPage } from './scope.js';
 import { validateProposals, verifyProposals, fallbackProposals } from './extract.js';
 import { validateCheck, resolveCheck } from './check.js';
 
@@ -118,4 +118,15 @@ test('retireIn: the retired guardrail leaves scope, the others stay', () => {
   assert.deepEqual(next.map((g) => inScope(g, { projectKey: 'PAY' })), [false, true]);
   assert.equal(next[0].status, 'retired');
   assert.equal(list[0].status, 'active'); // input untouched
+});
+
+test('retireIn throws when the guardrail is not in the list', () => {
+  assert.throws(() => retireIn([{ id: 'g2', status: 'active' }], 'g1'), /not found/);
+});
+
+test('assertOnPage: only the guardrail of this page passes', () => {
+  const g = { id: 'g1', pageId: '7' };
+  assert.equal(assertOnPage(g, 7), g);
+  assert.throws(() => assertOnPage(g, '8'), /not found on this page/);
+  assert.throws(() => assertOnPage(undefined, '7'), /not found on this page/);
 });

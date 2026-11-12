@@ -26,4 +26,14 @@ export function inScope(guardrail, issue) {
 }
 
 // Retire: the guardrail stays in the list (and its history stays readable) but inScope drops it.
-export const retireIn = (list, id) => list.map((g) => (g.id === id ? { ...g, status: 'retired', retiredAt: new Date().toISOString() } : g));
+// Throws when the ID is not in the list, so a caller never reports a retire that did not happen.
+export function retireIn(list, id) {
+  if (!list.some((g) => g.id === id)) throw new Error('Guardrail not found in its Jira project.');
+  return list.map((g) => (g.id === id ? { ...g, status: 'retired', retiredAt: new Date().toISOString() } : g));
+}
+
+// A guardrail can only be changed from its own decision page.
+export function assertOnPage(guardrail, pageId) {
+  if (!guardrail || String(guardrail.pageId) !== String(pageId)) throw new Error('Guardrail not found on this page.');
+  return guardrail;
+}
