@@ -191,7 +191,8 @@ const App = () => {
           )}
           {agentWorking && <Spinner label="Agent working" />}
         </Inline>
-        {agentView && (
+        {/* Forge returns {} for a null resolver result, so check for rows, not truthiness. */}
+        {agentView?.rows && (
           <AgentTimeline
             view={agentView}
             busy={agentBusy}
