@@ -42,13 +42,15 @@ const App = () => {
     invoke('agentRun').then(setAgentView).catch(() => {});
   }, []);
 
-  // Poll while the agent is working. It stops while the run waits for an approval.
+  // Poll while the run is not finished. After an approval the run still says
+  // "awaiting_approval" until its next step starts, so keep polling then too.
   const agentWorking = ['queued', 'running'].includes(agentView?.status);
+  const agentOpen = agentWorking || agentView?.status === 'awaiting_approval';
   useEffect(() => {
-    if (!agentWorking) return undefined;
-    const timer = setInterval(() => invoke('agentRun').then(setAgentView).catch(() => {}), 3000);
+    if (!agentOpen) return undefined;
+    const timer = setInterval(() => invoke('agentRun').then(setAgentView).catch(() => {}), 4000);
     return () => clearInterval(timer);
-  }, [agentWorking]);
+  }, [agentOpen]);
 
   // Poll while a check is running.
   const pending = state?.check?.status === 'pending';

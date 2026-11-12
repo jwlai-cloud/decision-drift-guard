@@ -170,8 +170,10 @@ resolver.define('agentDecide', async ({ payload, context }) => {
   const issueId = issueIdOf(context);
   const runId = await kvs.get(runKey(issueId));
   if (!runId) throw new Error('No agent run on this work item.');
-  const who = { accountId: context.accountId, reason: 'Rejected in the issue panel' };
-  await (payload.approve === true ? agent.approve : agent.reject)(runId, String(payload.callId), who);
+  const callId = String(payload.callId);
+  const accountId = context.accountId;
+  if (payload.approve === true) await agent.approve(runId, callId, { accountId });
+  else await agent.reject(runId, callId, { accountId, reason: 'Rejected in the issue panel' });
   return agentView(issueId);
 });
 
