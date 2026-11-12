@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { containsVerbatim, storageToText, adfToText, issueText } from './text.js';
-import { shouldCheck, inScope } from './scope.js';
+import { shouldCheck, inScope, retireIn } from './scope.js';
 import { validateProposals, verifyProposals, fallbackProposals } from './extract.js';
 import { validateCheck, resolveCheck } from './check.js';
 
@@ -110,4 +110,12 @@ test('resolveCheck keeps a flag only with a known guardrail id and a verbatim is
   assert.equal(resolveCheck({ ...ok, issueQuote: '' }, guardrails, text), null);
   assert.equal(resolveCheck(validateCheck({ conflict: false }), guardrails, text), null);
   assert.throws(() => validateCheck({ conflict: 'yes' }));
+});
+
+test('retireIn: the retired guardrail leaves scope, the others stay', () => {
+  const list = [{ id: 'g1', status: 'active', projectKey: 'PAY' }, { id: 'g2', status: 'active', projectKey: 'PAY' }];
+  const next = retireIn(list, 'g1');
+  assert.deepEqual(next.map((g) => inScope(g, { projectKey: 'PAY' })), [false, true]);
+  assert.equal(next[0].status, 'retired');
+  assert.equal(list[0].status, 'active'); // input untouched
 });

@@ -24,3 +24,6 @@ export function inScope(guardrail, issue) {
   const has = (wanted, actual) => wanted.some((w) => lower(actual).includes(w));
   return has(components, issue.components) || has(labels, issue.labels);
 }
+
+// Retire: the guardrail stays in the list (and its history stays readable) but inScope drops it.
+export const retireIn = (list, id) => list.map((g) => (g.id === id ? { ...g, status: 'retired', retiredAt: new Date().toISOString() } : g));

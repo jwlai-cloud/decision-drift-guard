@@ -3,6 +3,7 @@
 // Checks and jobs are plain keys in the storage of the product that owns them.
 import { randomUUID } from 'node:crypto';
 import { kvs, WhereConditions } from '@forge/kvs';
+import { retireIn } from './lib/scope.js';
 import { asApp, asUser, readProjectGuardrails, writeProjectGuardrails } from './atlassian.js';
 
 const guardrails = () => kvs.entity('guardrail');
@@ -57,6 +58,15 @@ export const addDismissReason = (projectKey, id, entry) =>
   updateProject(projectKey, (list) =>
     list.map((g) => (g.id === id ? { ...g, dismissReasons: [...(g.dismissReasons ?? []), entry].slice(-10) } : g)),
   );
+
+// Called from the Confluence side. `pageId` is the page the caller is on: a guardrail
+// can only be retired from its own decision page.
+export async function retireGuardrail(id, pageId) {
+  const g = await guardrails().get(id);
+  if (!g || g.pageId !== String(pageId)) throw new Error('Guardrail not found on this page.');
+  await updateProject(g.projectKey, (list) => retireIn(list, id));
+  await guardrails().set(id, { ...g, status: 'retired' });
+}
 
 async function queryBy(index, value) {
   const out = [];
