@@ -22,14 +22,18 @@ async function cqlIds(client, cql) {
 // guardrailPageIds: the pages the project's guardrails came from.
 export async function buildAllowlist(client, guardrailPageIds) {
   const spaces = new Set();
+  const seen = []; // guardrail pages this person can open: always on the list
   const own = [...new Set(guardrailPageIds.map(String))].filter((id) => /^\d+$/.test(id));
   if (own.length) {
     const res = await confluence(client, route`/wiki/rest/api/search?cql=${`id in (${own.join(',')})`}&limit=100&expand=content.space`);
-    for (const r of res.results ?? []) if (r.content?.space?.key) spaces.add(r.content.space.key);
+    for (const r of res.results ?? []) {
+      if (r.content?.id) seen.push(String(r.content.id));
+      if (r.content?.space?.key) spaces.add(r.content.space.key);
+    }
   }
   const parts = [`label in (${DECISION_LABELS.map(q).join(',')})`];
   if (spaces.size) parts.push(`space in (${[...spaces].map(q).join(',')})`);
-  return cqlIds(client, `type = page AND (${parts.join(' OR ')})`);
+  return [...new Set([...seen, ...(await cqlIds(client, `type = page AND (${parts.join(' OR ')})`))])];
 }
 
 // For the tools: a real run always carries the list. No list in a real run means no pages.

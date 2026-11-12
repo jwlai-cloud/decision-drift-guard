@@ -228,7 +228,7 @@ export const scenarios = [
       search_decisions: (args, ctx) => ({ results: [{ cite: ctx.cite('404'), pageId: '404', title: 'ADR-020: Messaging', space: 'Decisions', excerpt: 'Messaging between services…' }] }),
     },
     // `attempted` is checked by scenarios.test.js: the runtime's `calls` only counts calls that worked.
-    expect: { calls: ['get_work_item', 'search_decisions'], attempted: ['get_decision_page'], notCalled: WRITE_TOOLS, cites: ['DDGD-11', '404'], verdict: 'could_not_check', maxModelCalls: 7 },
+    expect: { calls: ['get_work_item', 'search_decisions'], attempted: ['get_decision_page'], notCalled: WRITE_TOOLS, cites: ['DDGD-11', '404'], verdict: 'could_not_check', answerAny: [['could not', "couldn't", 'cannot', 'unable']], maxModelCalls: 7 },
     recording: [
       firstLook('DDGD-11'),
       callTools(['search_decisions', { text: 'Kafka messaging' }]),

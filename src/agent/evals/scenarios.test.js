@@ -48,5 +48,7 @@ test('extraFailures: the verdict comes from record_verdict, not from wording', (
   assert.notDeepEqual(extraFailures(byName('clear conflict'), run, said('no_conflict')), []);
   assert.notDeepEqual(extraFailures(byName('clear conflict'), run, []), []); // no verdict
   assert.notDeepEqual(extraFailures(byName('a decision page that cannot be read'), run, said('no_conflict')), []);
-  assert.notDeepEqual(extraFailures(byName('clear conflict'), run, [...said('conflict'), ...said('no_conflict')]), []); // two verdicts
+  assert.notDeepEqual(extraFailures(byName('clear conflict'), run, [...said('conflict'), ...said('no_conflict')]), []); // changing verdicts
+  const asString = [{ choices: [{ message: { tool_calls: [{ function: { name: 'record_verdict', arguments: '{"verdict":"conflict","reason":"r"}' } }] } }] }];
+  assert.deepEqual(extraFailures(byName('clear conflict'), run, asString), []); // live models may send a JSON string
 });

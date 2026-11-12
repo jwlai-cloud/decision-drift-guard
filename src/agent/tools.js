@@ -56,10 +56,12 @@ export const searchDecisions = {
     const words = norm(text).replace(/["\\]/g, ' ');
     const cql = `type = page AND text ~ "${words}"${spaceKey ? ` AND space = "${spaceKey.replace(/["\\]/g, '')}"` : ''}`;
     const res = await confluence(ctx.asApp(), route`/wiki/rest/api/search?cql=${cql}&limit=${Math.min(limit * 3, 50)}`);
+    const found = (res.results ?? []).filter((r) => r.content?.id);
+    const allowed = found.filter((r) => pageAllowed(ctx, r.content.id));
     return {
-      // Only pages the person who started the run can open (ADR 0009).
-      results: (res.results ?? [])
-        .filter((r) => r.content?.id && pageAllowed(ctx, r.content.id))
+      // Pages the person who started the run cannot open are left out, and counted (ADR 0009).
+      hiddenPages: found.length - allowed.length,
+      results: allowed
         .slice(0, limit)
         .map((r) => ({
           cite: ctx.cite(String(r.content.id)),
@@ -104,7 +106,9 @@ export const listGuardrails = {
   effect: 'read',
   schema: obj({ projectKey: { type: 'string', description: 'Jira project key, e.g. DDGD' } }, ['projectKey']),
   async run({ projectKey }, ctx) {
-    const active = (await readProjectGuardrails(ctx.asApp(), projectKey)).filter((g) => g.status === 'active');
+    // A run reads only its own project, and only guardrails whose page its starter can open.
+    if (ctx.input?.projectKey && projectKey !== ctx.input.projectKey) throw new Error(`This run may only read project ${ctx.input.projectKey}.`);
+    const active = (await readProjectGuardrails(ctx.asApp(), projectKey)).filter((g) => g.status === 'active' && pageAllowed(ctx, g.pageId));
     return {
       total: active.length,
       // ponytail: first 12, trimmed, to stay under the runtime's 8 KB result cut. Add paging if projects grow past that.
@@ -130,6 +134,7 @@ export const getWorkItem = {
   effect: 'read',
   schema: obj({ key: KEY }, ['key']),
   async run({ key }, ctx) {
+    if (ctx.input?.issueKey && key !== ctx.input.issueKey) throw new Error(`This run may only read ${ctx.input.issueKey}.`);
     const client = ctx.asApp();
     const i = await jira(client, route`/rest/api/3/issue/${key}?fields=summary,description,status,assignee,project,components,labels`);
     const f = i.fields;
