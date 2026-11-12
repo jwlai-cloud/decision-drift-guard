@@ -15,7 +15,10 @@ import { CHECK_SYSTEM, checkUser, validateCheck, resolveCheck } from './lib/chec
 const modelDown = async () => {
   throw new Error('model down (DDG_MODEL_DOWN is set)');
 };
-const llm = createLlm({ chat: process.env.DDG_MODEL_DOWN === '1' ? modelDown : chat, store: kvs, dailyCap: Number(process.env.DDG_DAILY_CAP || 50) });
+const capVar = Number(process.env.DDG_DAILY_CAP);
+const dailyCap = process.env.DDG_DAILY_CAP && Number.isInteger(capVar) && capVar >= 0 ? capVar : 50;
+if (process.env.DDG_MODEL_DOWN === '1' || dailyCap !== 50) console.warn(`DDG test knobs on: DDG_MODEL_DOWN=${process.env.DDG_MODEL_DOWN ?? ''} dailyCap=${dailyCap}`);
+const llm = createLlm({ chat: process.env.DDG_MODEL_DOWN === '1' ? modelDown : chat, store: kvs, dailyCap });
 const queue = new Queue({ key: 'ddg-jobs' });
 
 export const enqueue = (body, delayInSeconds) => queue.push({ body, ...(delayInSeconds ? { delayInSeconds } : {}) });

@@ -27,7 +27,7 @@ forge logs -e development --since 15m
 
 - A scope change is a major version: add `--approve MAJOR_VERSION_RULE` to `forge deploy`, then upgrade both installs.
 - Every model call costs money. There is no free allowance. The cap is 50 calls per install per day (`src/jobs.js`).
-- To test the fallback paths without model spend, set a Forge variable and redeploy: `forge variables set DDG_MODEL_DOWN 1` makes every model call fail, and `forge variables set DDG_DAILY_CAP 0` hits the daily cap. Unset it and redeploy when done. Use new text: cached answers skip both.
+- To test the fallback paths without model spend, set a Forge variable and redeploy: `forge variables set -e development DDG_MODEL_DOWN 1` makes every model call fail, and `forge variables set -e development DDG_DAILY_CAP 0` hits the daily cap. Unset it (`forge variables unset -e development <name>`) and redeploy when done. Use new text: cached answers skip both.
 
 ## Where things are
 

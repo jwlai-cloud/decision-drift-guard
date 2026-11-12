@@ -93,7 +93,7 @@ const App = () => {
           <Text>{items.length > 0 ? 'These proposals are sentences from the page that read like rules. Edit them before saving.' : 'Try again later.'}</Text>
         </SectionMessage>
       )}
-      {items && items.length === 0 && (
+      {items && items.length === 0 && job?.source !== 'fallback' && (
         <SectionMessage appearance="information" title="No guardrails proposed">
           <Text>No clear decision with an exact quote was found on this page.</Text>
         </SectionMessage>
