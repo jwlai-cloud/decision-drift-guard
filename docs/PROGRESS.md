@@ -1,0 +1,16 @@
+# Decision Drift Guard progress
+
+Newest first. History before 12 Nov is in the hub's `docs/PROGRESS.md`.
+
+## 2026-11-12
+
+**Done**
+- Confirmed `forge deploy` works from this repo on its own, with the wrapper in `vendor/llm`.
+- #1: the Create guardrails modal now has a searchable project select (name and key). If the project list fails to load, the key text field comes back. Checked on the dev site: the select lists the site's projects and keeps the chosen one.
+
+**Next**
+- #2: check the fallback paths on Forge (model down, daily cap).
+- #3: check the "I changed the work: check again" button on the site.
+
+**Blocked**
+- Nothing.
