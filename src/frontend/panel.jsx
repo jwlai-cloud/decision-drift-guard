@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import ForgeReconciler, { Text, Stack, Inline, Button, Link, SectionMessage, Spinner, TextArea, Heading, Lozenge, Em } from '@forge/react';
 import { invoke } from '@forge/bridge';
+import { AgentTimeline } from '@codegeist/agent/timeline.jsx';
 
 const App = () => {
   const [state, setState] = useState(null);
@@ -8,6 +9,21 @@ const App = () => {
   const [busy, setBusy] = useState(false);
   const [dismissing, setDismissing] = useState(false);
   const [reason, setReason] = useState('');
+
+  const [agentView, setAgentView] = useState(null);
+  const [agentBusy, setAgentBusy] = useState(false);
+
+  const agentCall = async (name, payload) => {
+    setAgentBusy(true);
+    setError(null);
+    try {
+      setAgentView(await invoke(name, payload));
+    } catch (e) {
+      setError(e.message ?? String(e));
+    } finally {
+      setAgentBusy(false);
+    }
+  };
 
   const run = async (name, payload) => {
     setBusy(true);
@@ -23,7 +39,16 @@ const App = () => {
 
   useEffect(() => {
     run('getPanel');
+    invoke('agentRun').then(setAgentView).catch(() => {});
   }, []);
+
+  // Poll while the agent is working. It stops while the run waits for an approval.
+  const agentWorking = ['queued', 'running'].includes(agentView?.status);
+  useEffect(() => {
+    if (!agentWorking) return undefined;
+    const timer = setInterval(() => invoke('agentRun').then(setAgentView).catch(() => {}), 3000);
+    return () => clearInterval(timer);
+  }, [agentWorking]);
 
   // Poll while a check is running.
   const pending = state?.check?.status === 'pending';
@@ -151,6 +176,30 @@ const App = () => {
           </Button>
         </Inline>
       )}
+
+      <Stack space="space.100">
+        <Heading as="h4">Decision agent</Heading>
+        <Text>The agent searches decision pages, checks they are current, and cites both sides. It asks before it changes anything.</Text>
+        <Inline space="space.100" shouldWrap>
+          <Button isDisabled={agentBusy || agentWorking} onClick={() => agentCall('agentStart', { mode: 'check' })}>
+            Check with the agent
+          </Button>
+          {check?.status === 'conflict' && (
+            <Button isDisabled={agentBusy || agentWorking} onClick={() => agentCall('agentStart', { mode: 'exception' })}>
+              Draft an exception with the agent
+            </Button>
+          )}
+          {agentWorking && <Spinner label="Agent working" />}
+        </Inline>
+        {agentView && (
+          <AgentTimeline
+            view={agentView}
+            busy={agentBusy}
+            onApprove={(callId) => agentCall('agentDecide', { callId, approve: true })}
+            onReject={(callId) => agentCall('agentDecide', { callId, approve: false })}
+          />
+        )}
+      </Stack>
     </Stack>
   );
 };

@@ -1,7 +1,10 @@
 import Resolver from '@forge/resolver';
 import { randomUUID } from 'node:crypto';
-import { asUser, route, jira, getPage, createPage } from './atlassian.js';
-import { getCheck, setCheck, getJob, setJob, getGuardrail, saveGuardrail, retireGuardrail, guardrailsForPage, addDismissReason } from './store.js';
+import { asApp, asUser, route, jira, getIssue, getPage, createPage } from './atlassian.js';
+import { timelineRows } from '@codegeist/agent';
+import { agent } from './agent/index.js';
+import { agentGoal } from './agent/goals.js';
+import { kvs, getCheck, setCheck, getJob, setJob, getGuardrail, saveGuardrail, retireGuardrail, guardrailsForPage, addDismissReason } from './store.js';
 import { enqueue, issueState, runCheck, runExtract } from './jobs.js';
 import { demoPage, demoProject, demoIssue } from './demo.js';
 import { storageToText, containsVerbatim, norm, csv } from './lib/text.js';
@@ -134,6 +137,44 @@ resolver.define('requestException', async ({ context }) => {
   return panelState(issueId);
 });
 
+// ---------- Jira: Decision agent runs on the issue panel ----------
+// The run ID is kept per work item on the server. The client never sends one, so a
+// person can only see and steer the run of the work item they have open.
+
+const runKey = (issueId) => `agentrun:${issueId}`;
+
+async function agentView(issueId) {
+  const runId = await kvs.get(runKey(issueId));
+  if (!runId) return null;
+  const run = await agent.get(runId);
+  return run ? { ...timelineRows(run, await agent.trace(runId)), answer: run.answer, startedBy: run.startedBy } : null;
+}
+
+resolver.define('agentRun', ({ context }) => agentView(issueIdOf(context)));
+
+resolver.define('agentStart', async ({ payload, context }) => {
+  const issueId = issueIdOf(context);
+  const issue = await getIssue(asApp(), issueId);
+  const check = await getCheck(issueId);
+  const guardrail = check?.guardrailId ? await getGuardrail(issue.projectKey, check.guardrailId) : undefined;
+  const { runId } = await agent.start({
+    goal: agentGoal(String(payload.mode), issue, guardrail),
+    input: { issueKey: issue.key, projectKey: issue.projectKey },
+    startedBy: context.accountId,
+  });
+  await kvs.set(runKey(issueId), runId);
+  return agentView(issueId);
+});
+
+resolver.define('agentDecide', async ({ payload, context }) => {
+  const issueId = issueIdOf(context);
+  const runId = await kvs.get(runKey(issueId));
+  if (!runId) throw new Error('No agent run on this work item.');
+  const who = { accountId: context.accountId, reason: 'Rejected in the issue panel' };
+  await (payload.approve === true ? agent.approve : agent.reject)(runId, String(payload.callId), who);
+  return agentView(issueId);
+});
+
 // ---------- Demo data ----------
 
 resolver.define('demoPage', () => demoPage());
@@ -148,6 +189,8 @@ export async function onIssueEvent(event) {
   if (!shouldCheck(event) || !event.issue?.id) return;
   await enqueue({ type: 'check', issueId: event.issue.id });
 }
+
+export const agentStep = (event, context) => agent.step(event, context);
 
 // ---------- Async consumer ----------
 

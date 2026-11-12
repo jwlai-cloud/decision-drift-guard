@@ -37,6 +37,9 @@ modules:
     - key: ddg-job-consumer
       queue: ddg-jobs
       function: run-job
+    - key: ddg-agent-consumer
+      queue: ddg-agent-steps
+      function: agent-step
   function:
     - key: resolver
       handler: index.handler
@@ -44,6 +47,9 @@ modules:
       handler: index.onIssueEvent
     - key: run-job
       handler: index.runJob
+      timeoutSeconds: 300
+    - key: agent-step
+      handler: index.agentStep
       timeoutSeconds: 300
 resources:
   - key: guardrails-ui
@@ -60,6 +66,8 @@ permissions:
     - manage:jira-configuration
     - manage:jira-project
     - read:page:confluence
+    - read:label:confluence
+    - search:confluence
     - write:page:confluence
     - read:space:confluence
     - write:space:confluence
