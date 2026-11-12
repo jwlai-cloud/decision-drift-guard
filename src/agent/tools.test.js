@@ -1,6 +1,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { tools, pageStatus, searchDecisions, getDecisionPage, listGuardrails, getWorkItem, addComment, createDecisionDraft, assignWorkItem, notifyDecisionOwner } from './tools.js';
+import * as toolModule from './tools.js';
+import { searchDecisions, getDecisionPage, listGuardrails, getWorkItem, addComment, createDecisionDraft, assignWorkItem, notifyDecisionOwner } from './tools.js';
+
+const tools = Object.values(toolModule); // what the runtime registers
+const NOT_FOUND = Symbol('404');
+
+// Jira issue properties, kept in memory, as the idempotency store sees them.
+const propertyRoutes = (key, store = new Map()) => ({
+  [`GET /rest/api/3/issue/${key}/properties/`]: ({ path }) => (store.has(path) ? { value: store.get(path) } : NOT_FOUND),
+  [`PUT /rest/api/3/issue/${key}/properties/`]: ({ path, body }) => void store.set(path, body),
+});
 
 // Fake Forge client: `routes` maps "METHOD path-prefix" to a response body or a function of the request.
 function fakeCtx(routes) {
@@ -13,9 +23,9 @@ function fakeCtx(routes) {
     const hit = Object.keys(routes)
       .filter((k) => k.startsWith(`${method} `) && path.startsWith(k.slice(method.length + 1)))
       .sort((a, b) => b.length - a.length)[0];
-    if (!hit) return { ok: false, status: 404, text: async () => 'not found' };
-    const r = routes[hit];
+    const r = hit && routes[hit];
     const out = typeof r === 'function' ? r({ path, body }) : r;
+    if (!hit || out === NOT_FOUND) return { ok: false, status: 404, text: async () => 'not found' };
     return { ok: true, status: 200, text: async () => (out === undefined ? '' : JSON.stringify(out)) };
   };
   const client = { requestJira: handle, requestConfluence: handle };
@@ -46,10 +56,16 @@ test('every tool meets the runtime contract', () => {
   });
 });
 
-test('pageStatus: superseded label wins over current; drafts and archives keep their status', () => {
-  assert.equal(pageStatus('current', ['adr']), 'current');
-  assert.equal(pageStatus('current', ['Superseded']), 'superseded');
-  assert.equal(pageStatus('archived', ['superseded']), 'archived');
+test('only tools are exported', () => {
+  for (const t of tools) assert.equal(typeof t.run, 'function');
+});
+
+test('get_decision_page: current without the label, archived stays archived', async () => {
+  const page = (status) => ({ id: 7, title: 'ADR-1', status, body: { storage: { value: '' } } });
+  for (const [status, labels, want] of [['current', ['adr'], 'current'], ['archived', ['superseded'], 'archived']]) {
+    const { ctx } = fakeCtx({ 'GET /wiki/api/v2/pages/7?': page(status), 'GET /wiki/api/v2/pages/7/labels': { results: labels.map((name) => ({ name })) } });
+    assert.equal((await getDecisionPage.run({ pageId: '7' }, ctx)).status, want);
+  }
 });
 
 test('search_decisions builds CQL, strips quotes and cites page IDs', async () => {
@@ -65,7 +81,7 @@ test('search_decisions builds CQL, strips quotes and cites page IDs', async () =
 test('get_decision_page returns text, owner and superseded status', async () => {
   const { ctx } = fakeCtx({
     'GET /wiki/api/v2/pages/7?': { id: 7, title: 'ADR-1', status: 'current', spaceId: 's1', ownerId: 'acc-1', body: { storage: { value: '<p>Use Postgres.</p>' } }, _links: { base: 'https://x/wiki', webui: '/p/7' } },
-    'GET /wiki/api/v2/pages/7/labels': { results: [{ name: 'superseded' }] },
+    'GET /wiki/api/v2/pages/7/labels': { results: [{ name: 'Superseded' }] },
   });
   const out = await getDecisionPage.run({ pageId: '7' }, ctx);
   assert.equal(out.status, 'superseded');
@@ -85,27 +101,31 @@ test('list_guardrails returns only active guardrails', async () => {
   assert.deepEqual(out.guardrails[0].notAConflict, [{ issueKey: 'DDGD-2', reason: 'cache only' }]);
 });
 
-test('get_work_item flattens the last 10 changes', async () => {
-  const histories = Array.from({ length: 12 }, (_, n) => ({ created: `t${n}`, author: { displayName: 'Ann' }, items: [{ field: 'summary', fromString: `s${n}`, toString: `s${n + 1}` }] }));
+test('get_work_item reads the last page of the changelog', async () => {
+  const histories = Array.from({ length: 120 }, (_, n) => ({ created: `t${n}`, author: { displayName: 'Ann' }, items: [{ field: 'summary', fromString: `s${n}`, toString: `s${n + 1}` }] }));
   const { ctx } = fakeCtx({
-    'GET /rest/api/3/issue/DDGD-3': { key: 'DDGD-3', fields: { summary: 'Add MongoDB', description: null, status: { name: 'To Do' }, project: { key: 'DDGD' } }, changelog: { histories } },
+    'GET /rest/api/3/issue/DDGD-3?': { key: 'DDGD-3', fields: { summary: 'Add MongoDB', description: null, status: { name: 'To Do' }, project: { key: 'DDGD' } } },
+    'GET /rest/api/3/issue/DDGD-3/changelog': ({ path }) => {
+      const q = new URLSearchParams(path.split('?')[1]);
+      const start = Number(q.get('startAt') ?? 0);
+      return { total: histories.length, values: histories.slice(start, start + Number(q.get('maxResults'))) };
+    },
   });
   const out = await getWorkItem.run({ key: 'DDGD-3' }, ctx);
   assert.equal(out.history.length, 10);
-  assert.equal(out.history.at(-1).to, 's12');
+  assert.equal(out.history[0].to, 's111');
+  assert.equal(out.history.at(-1).to, 's120');
+  assert.ok(JSON.stringify(out).length < 8000);
   assert.equal(out.text, 'Add MongoDB');
   assert.equal(out.cite, 'c1:DDGD-3');
 });
 
 test('add_comment posts once per idempotency key and reads back', async () => {
-  let comments = [];
+  let posted;
   const { ctx, calls } = fakeCtx({
-    'GET /rest/api/3/issue/DDGD-3/comment': () => ({ comments }),
-    'POST /rest/api/3/issue/DDGD-3/comment': ({ body }) => {
-      const c = { id: 1, ...body };
-      comments = [c];
-      return c;
-    },
+    ...propertyRoutes('DDGD-3'),
+    'POST /rest/api/3/issue/DDGD-3/comment': ({ body }) => ((posted = body), { id: 1 }),
+    'GET /rest/api/3/issue/DDGD-3/comment/1': () => posted,
   });
   const first = await addComment.run({ key: 'DDGD-3', text: 'Conflicts with ADR-012.\n\nSee page.' }, ctx);
   assert.equal(first.readBack, 'Conflicts with ADR-012.\nSee page.');
@@ -117,6 +137,7 @@ test('add_comment posts once per idempotency key and reads back', async () => {
 
 test('create_decision_draft makes an escaped draft child page in the same space', async () => {
   const { ctx, calls } = fakeCtx({
+    ...propertyRoutes('DDGD-3'),
     'GET /wiki/api/v2/pages/7': { id: 7, spaceId: 's1' },
     'POST /wiki/api/v2/pages': { id: 9, _links: { base: 'https://x/wiki', editui: '/edit/9' } },
     'GET /wiki/api/v2/pages/9': { id: 9, title: 'Supersede ADR-1', status: 'draft', parentId: 7 },
@@ -133,6 +154,9 @@ test('create_decision_draft makes an escaped draft child page in the same space'
   assert.match(post.body.value, /<p>o1<\/p><p>o2<\/p>/);
   assert.deepEqual(out.readBack, { title: 'Supersede ADR-1', status: 'draft', parentId: '7' });
   assert.equal(out.editUrl, 'https://x/wiki/edit/9');
+  const retry = await createDecisionDraft.run({ pageId: '7', issueKey: 'DDGD-3', title: 'Supersede ADR-1', context: 'a', need: 'n', options: 'o', consequences: 'c' }, ctx);
+  assert.equal(retry.pageId, '9');
+  assert.equal(calls.filter((c) => c.method === 'POST').length, 1);
 });
 
 test('assign_work_item reads the assignee back', async () => {
@@ -144,12 +168,25 @@ test('assign_work_item reads the assignee back', async () => {
   assert.deepEqual(out.readBack, { assigneeAccountId: 'acc-1' });
 });
 
-test('notify_decision_owner mentions the owner', async () => {
+test('notify_decision_owner mentions only the page owner', async () => {
+  let posted;
   const { ctx, calls } = fakeCtx({
-    'GET /rest/api/3/issue/DDGD-3/comment': { comments: [] },
-    'POST /rest/api/3/issue/DDGD-3/comment': ({ body }) => ({ id: 5, ...body }),
+    ...propertyRoutes('DDGD-3'),
+    'GET /wiki/api/v2/pages/7': { id: 7, ownerId: 'acc-1' },
+    'POST /rest/api/3/issue/DDGD-3/comment': ({ body }) => ((posted = body), { id: 5 }),
+    'GET /rest/api/3/issue/DDGD-3/comment/5': () => posted,
   });
-  await notifyDecisionOwner.run({ key: 'DDGD-3', ownerAccountId: 'acc-1', message: 'Please review the draft.' }, ctx);
+  await assert.rejects(notifyDecisionOwner.run({ key: 'DDGD-3', pageId: '7', ownerAccountId: 'acc-2', message: 'Hi' }, ctx), /not the owner/);
+  await notifyDecisionOwner.run({ key: 'DDGD-3', pageId: '7', ownerAccountId: 'acc-1', message: 'Please review the draft.' }, ctx);
   const para = calls.find((c) => c.method === 'POST').body.body.content[0].content;
   assert.deepEqual(para[0], { type: 'mention', attrs: { id: 'acc-1' } });
+});
+
+test('list_guardrails caps count and field length', async () => {
+  const guardrails = Array.from({ length: 30 }, (_, n) => ({ id: `g${n}`, status: 'active', text: 'x'.repeat(2000), quote: 'q'.repeat(2000) }));
+  const { ctx } = fakeCtx({ 'GET /rest/api/3/project/DDGD/properties/ddg-guardrails': { value: { guardrails } } });
+  const out = await listGuardrails.run({ projectKey: 'DDGD' }, ctx);
+  assert.equal(out.total, 30);
+  assert.equal(out.guardrails.length, 12);
+  assert.ok(JSON.stringify(out).length < 8000);
 });
