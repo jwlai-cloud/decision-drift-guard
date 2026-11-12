@@ -13,10 +13,17 @@ Newest first. History before 12 Nov is in the hub's `docs/PROGRESS.md`.
 - #4: a guardrail can be retired from the Create guardrails modal on its decision page (ADR 0007). Checked on the dev site: the first ADR-012 guardrail showed "Retired" and the active count went from 3 to 2. DDGD-3 then rechecked and was flagged against the other Postgres guardrail, not the retired one.
 - #21 (part): 10 golden scenarios for the Decision agent in `src/agent/evals/scenarios.js`, and the agent's settings in `src/agent/config.js` (ADR 0008). They cover: clear conflict, paraphrased conflict, superseded decision, a "not a conflict" ruling, prompt injection, no decision, an unconfirmed current decision, the exception flow approved and with a rejected step, and an unreadable page. Replayed 10 of 10 against the hub's runtime source. In `npm test` the replay is skipped until the runtime is in `vendor/agent`. No live run yet.
 - Judge path: "Load demo data" brings a retired demo guardrail back to active. Checked on the dev site (3.14.0): `demo-postgres` was retired, and after loading again the project had 3 active guardrails. It also made one more demo work item, DDGD-6.
+- #19: the Decision agent runs from the issue panel on the shared runtime (`vendor/agent`), with approvals. Checked on the dev site (4.4.0 to 4.7.0):
+  - Check run on DDGD-3 and DDGD-1: "conflicts with ADR-012", 3 citations each, about $0.04 a run.
+  - Exception run on DDGD-3, with each step approved in the panel: draft page 4685825 under ADR-012, DDGD-3 assigned, owner notified, each read back. 6 cited findings, about $0.12.
+  - Tools now act as the person who started the run (offline impersonation), so their own permissions apply. Writes are limited to the run's work item and decision page.
+- #21: one live eval run of the 10 scenarios: 5 of 10 passed, 37 model calls, about $0.48 (Sonnet). The daily cap was 80 for the run and is back to 50.
+  - Agent gaps: it skipped `search_decisions` when a guardrail already matched, so it missed a superseded decision (scenarios 2 and 5).
+  - Wording: three answers were right in substance but missed the exact phrase the scenario looks for (scenarios 6, 8 and 9). To be checked against the saved recordings in KVS `evals:last:<n>`.
 
 **Next**
 - Wire the #18 tools to the shared agent runtime (this repo's #19), once runtime v1 is in `vendor/agent`.
-- The approval UI, and a live eval run for #21 once the coordinator approves the spend.
+- Fix the two agent gaps from the live eval (always search decision pages; looser verdict wording), then one more live run if the coordinator approves.
 
 **Blocked**
 - Nothing.

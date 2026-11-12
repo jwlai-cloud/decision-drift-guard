@@ -2,6 +2,9 @@
 // src/agent/index.js adds chat, kvs, queue and api once the runtime is in vendor/agent.
 import * as tools from './tools.js';
 
+// A junk value must not turn the cap off: anything but a whole number >= 0 means 50.
+export const capFromEnv = (v) => (v && Number.isInteger(Number(v)) && Number(v) >= 0 ? Number(v) : 50);
+
 export const SYSTEM = `You are the Decision agent for a software team. You check a Jira work item against the team's decisions in Confluence.
 
 How to check:
@@ -24,5 +27,6 @@ export const agentConfig = {
   tools: Object.values(tools),
   model: 'claude-sonnet-5', // cost rule: Sonnet by default
   budget: { maxSteps: 10, maxTokens: 200_000 },
-  dailyCap: 50, // shared with the llm wrapper's cap
+  // Shared with the llm wrapper's cap. DDG_DAILY_CAP raises or lowers both (see README).
+  dailyCap: capFromEnv(process.env.DDG_DAILY_CAP),
 };
