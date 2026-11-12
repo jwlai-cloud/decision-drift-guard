@@ -9,6 +9,8 @@ import { runScenario } from '@codegeist/agent/evals.js';
 import { agentConfig } from './agent/config.js';
 import { scenarios } from './agent/evals/scenarios.js';
 import { extraFailures } from './agent/evals/checks.js';
+import { buildAllowlist } from './agent/allowlist.js';
+import { guardrailsForProject } from './store.js';
 import { kvs, getCheck, setCheck, getJob, setJob, getGuardrail, saveGuardrail, retireGuardrail, guardrailsForPage, addDismissReason } from './store.js';
 import { enqueue, issueState, runCheck, runExtract } from './jobs.js';
 import { demoPage, demoProject, demoIssue } from './demo.js';
@@ -177,9 +179,12 @@ resolver.define('agentStart', async ({ payload, context }) => {
   const check = await getCheck(issueId);
   if (mode === 'exception' && check?.status !== 'conflict') throw new Error('There is no open conflict to request an exception for.');
   const guardrail = mode === 'exception' ? await getGuardrail(issue.projectKey, check.guardrailId) : undefined;
+  // The person is present here, so this search runs with their own rights (ADR 0009).
+  const allowedPages = await buildAllowlist(asUser(), (await guardrailsForProject(issue.projectKey)).map((g) => g.pageId));
+  if (guardrail && !allowedPages.includes(String(guardrail.pageId))) throw new Error('You cannot open the decision page this conflict comes from.');
   const { runId } = await agent.start({
     goal: agentGoal(mode, issue, guardrail),
-    input: { issueKey: issue.key, projectKey: issue.projectKey, ...(guardrail?.pageId && { pageId: String(guardrail.pageId) }) },
+    input: { issueKey: issue.key, projectKey: issue.projectKey, allowedPages, ...(guardrail?.pageId && { pageId: String(guardrail.pageId) }) },
     startedBy: context.accountId,
   });
   await kvs.set(runKey(issueId), runId);
