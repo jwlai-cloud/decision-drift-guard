@@ -19,6 +19,7 @@ resolver.define('startExtract', async ({ context }) => {
   const page = await getPage(asUser(), pageId);
   let projects = [];
   try {
+    // ponytail: first 100 projects by name only. Page with startAt/isLast if a site has more.
     const res = await jira(asUser(), route`/rest/api/3/project/search?maxResults=100&orderBy=name`);
     projects = (res.values ?? []).map((p) => ({ key: p.key, name: p.name }));
   } catch (e) {

@@ -63,7 +63,7 @@ const App = () => {
   }
 
   const options = (info?.projects ?? []).map((p) => ({ label: `${p.name} (${p.key})`, value: p.key }));
-  const missingScope = (items ?? []).some((it) => !it.projectKey.trim());
+  const missingScope = (items ?? []).some((it) => !it.projectKey.trim() || (options.length > 0 && !options.some((o) => o.value === it.projectKey)));
 
   return (
     <Stack space="space.200">
