@@ -90,7 +90,7 @@ const App = () => {
       )}
       {items && job?.source === 'fallback' && (
         <SectionMessage appearance="warning" title="The model was not available">
-          <Text>These proposals are sentences from the page that read like rules. Edit them before saving.</Text>
+          <Text>{items.length > 0 ? 'These proposals are sentences from the page that read like rules. Edit them before saving.' : 'Try again later.'}</Text>
         </SectionMessage>
       )}
       {items && items.length === 0 && (

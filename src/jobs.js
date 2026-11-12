@@ -11,7 +11,11 @@ import { EXTRACT_SYSTEM, extractUser, validateProposals, verifyProposals, fallba
 import { CHECK_SYSTEM, checkUser, validateCheck, resolveCheck } from './lib/check.js';
 
 // 50 model calls per install per day keeps a runaway loop to a few dollars at most.
-const llm = createLlm({ chat, store: kvs, dailyCap: 50 });
+// Test knobs (forge variables): DDG_DAILY_CAP=0 forces the cap fallback, DDG_MODEL_DOWN=1 makes every model call fail.
+const modelDown = async () => {
+  throw new Error('model down (DDG_MODEL_DOWN is set)');
+};
+const llm = createLlm({ chat: process.env.DDG_MODEL_DOWN === '1' ? modelDown : chat, store: kvs, dailyCap: Number(process.env.DDG_DAILY_CAP || 50) });
 const queue = new Queue({ key: 'ddg-jobs' });
 
 export const enqueue = (body, delayInSeconds) => queue.push({ body, ...(delayInSeconds ? { delayInSeconds } : {}) });
