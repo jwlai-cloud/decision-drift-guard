@@ -11,8 +11,11 @@ Newest first. History before 12 Nov is in the hub's `docs/PROGRESS.md`.
 - #18: eight Decision agent tools in `src/agent/tools.js`, in the shared runtime's tool contract shape, with tests against a fake client (ADR 0006). Not wired to anything yet: they wait for the runtime.
 - #2: checked both fallback paths on the dev site, with no model spend. `forge variables set DDG_MODEL_DOWN 1` made every model call fail; `DDG_DAILY_CAP 0` hit the daily cap. The panel showed "Not checked yet" with the reason, and the Create guardrails modal showed "The model was not available". Found and fixed: the panel used to show a green "No conflict" when the check had fallen back.
 
+- #3: checked "I changed the work: check again" on the dev site. DDGD-3 showed the ADR-012 conflict. I changed its summary and description from MongoDB to a Postgres JSONB column and clicked the button. The panel then showed "No conflict with team decisions". I restored DDGD-3 afterwards, and the conflict came back.
+
 **Next**
-- #3: check the "I changed the work: check again" button on the site.
+- #4: retire or delete a guardrail from the UI.
+- Wire the #18 tools to the shared agent runtime now that it is in the hub (#19).
 
 **Blocked**
 - Nothing.
