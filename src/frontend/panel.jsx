@@ -193,6 +193,7 @@ const App = () => {
           )}
           {agentWorking && <Spinner label="Agent working" />}
         </Inline>
+        {agentView?.othersRun && <Text>Someone else's agent run is open on this work item.</Text>}
         {/* Forge returns {} for a null resolver result, so check for rows, not truthiness. */}
         {agentView?.rows && (
           <AgentTimeline

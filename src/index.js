@@ -147,17 +147,28 @@ resolver.define('requestException', async ({ context }) => {
 
 const runKey = (issueId) => `agentrun:${issueId}`;
 
-async function agentView(issueId) {
+// Tools run as the app, so the person's own rights are checked here, with their session:
+// starting and approving need "Edit work items" on this work item (ADR 0009).
+async function assertCanEdit(issueId) {
+  const res = await jira(asUser(), route`/rest/api/3/mypermissions?issueId=${issueId}&permissions=EDIT_ISSUES`);
+  if (!res.permissions?.EDIT_ISSUES?.havePermission) throw new Error('You need permission to edit this work item to use the agent on it.');
+}
+
+// Only the person who started a run sees its details: its rows quote pages read as the app.
+async function agentView(issueId, accountId) {
   const runId = await kvs.get(runKey(issueId));
   if (!runId) return null;
   const run = await agent.get(runId);
-  return run ? { ...timelineRows(run, await agent.trace(runId)), answer: run.answer, startedBy: run.startedBy } : null;
+  if (!run) return null;
+  if (run.startedBy !== accountId) return { status: run.status, rows: [], pending: [], othersRun: true };
+  return { ...timelineRows(run, await agent.trace(runId)), answer: run.answer };
 }
 
-resolver.define('agentRun', ({ context }) => agentView(issueIdOf(context)));
+resolver.define('agentRun', ({ context }) => agentView(issueIdOf(context), context.accountId));
 
 resolver.define('agentStart', async ({ payload, context }) => {
   const issueId = issueIdOf(context);
+  await assertCanEdit(issueId);
   const issue = await getIssue(asApp(), issueId);
   const mode = String(payload.mode);
   const open = await kvs.get(runKey(issueId)).then((id) => id && agent.get(id));
@@ -171,18 +182,19 @@ resolver.define('agentStart', async ({ payload, context }) => {
     startedBy: context.accountId,
   });
   await kvs.set(runKey(issueId), runId);
-  return agentView(issueId);
+  return agentView(issueId, context.accountId);
 });
 
 resolver.define('agentDecide', async ({ payload, context }) => {
   const issueId = issueIdOf(context);
   const runId = await kvs.get(runKey(issueId));
   if (!runId) throw new Error('No agent run on this work item.');
+  await assertCanEdit(issueId);
   const callId = String(payload.callId);
   const accountId = context.accountId;
   if (payload.approve === true) await agent.approve(runId, callId, { accountId });
   else await agent.reject(runId, callId, { accountId, reason: 'Rejected in the issue panel' });
-  return agentView(issueId);
+  return agentView(issueId, accountId);
 });
 
 // ---------- Demo data ----------

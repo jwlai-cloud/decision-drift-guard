@@ -1,7 +1,7 @@
 // Decision agent tools, in the shape of the shared agent runtime's tool contract
 // (hub packages/shared/agent/README.md, shared ADR 0008). Plain objects until the runtime
 // is vendored: { name, description, effect, schema, run(args, ctx) }.
-// Every Jira and Confluence call goes through ctx.asUser(), as the contract says for now.
+// Every Jira and Confluence call goes through ctx.asApp(), as the contract says for now.
 import { route } from '@forge/api';
 import { jira, confluence, readProjectGuardrails } from '../atlassian.js';
 import { storageToText, adfToText, issueText, norm } from '../lib/text.js';
@@ -54,7 +54,7 @@ export const searchDecisions = {
   async run({ text, spaceKey, limit = 10 }, ctx) {
     const words = norm(text).replace(/["\\]/g, ' ');
     const cql = `type = page AND text ~ "${words}"${spaceKey ? ` AND space = "${spaceKey.replace(/["\\]/g, '')}"` : ''}`;
-    const res = await confluence(ctx.asUser(), route`/wiki/rest/api/search?cql=${cql}&limit=${limit}`);
+    const res = await confluence(ctx.asApp(), route`/wiki/rest/api/search?cql=${cql}&limit=${limit}`);
     return {
       results: (res.results ?? [])
         .filter((r) => r.content?.id)
@@ -76,7 +76,7 @@ export const getDecisionPage = {
   effect: 'read',
   schema: obj({ pageId: PAGE_ID }, ['pageId']),
   async run({ pageId }, ctx) {
-    const client = ctx.asUser();
+    const client = ctx.asApp();
     const p = await confluence(client, route`/wiki/api/v2/pages/${pageId}?body-format=storage`);
     const labels = ((await confluence(client, route`/wiki/api/v2/pages/${pageId}/labels?limit=250`)).results ?? []).map((l) => l.name);
     return {
@@ -100,7 +100,7 @@ export const listGuardrails = {
   effect: 'read',
   schema: obj({ projectKey: { type: 'string', description: 'Jira project key, e.g. DDGD' } }, ['projectKey']),
   async run({ projectKey }, ctx) {
-    const active = (await readProjectGuardrails(ctx.asUser(), projectKey)).filter((g) => g.status === 'active');
+    const active = (await readProjectGuardrails(ctx.asApp(), projectKey)).filter((g) => g.status === 'active');
     return {
       total: active.length,
       // ponytail: first 12, trimmed, to stay under the runtime's 8 KB result cut. Add paging if projects grow past that.
@@ -126,7 +126,7 @@ export const getWorkItem = {
   effect: 'read',
   schema: obj({ key: KEY }, ['key']),
   async run({ key }, ctx) {
-    const client = ctx.asUser();
+    const client = ctx.asApp();
     const i = await jira(client, route`/rest/api/3/issue/${key}?fields=summary,description,status,assignee,project,components,labels`);
     const f = i.fields;
     // The changelog is oldest first: read the total, then the last page.
@@ -158,7 +158,7 @@ export const getWorkItem = {
 // ponytail: check-then-write, not atomic. Two copies of one step running at once could both
 // write; the runtime runs a step once unless it crashed.
 async function once(ctx, issueKey, kind, write) {
-  const client = ctx.asUser();
+  const client = ctx.asApp();
   const prop = `ddg-${kind}-${ctx.idempotencyKey}`.replace(/[^A-Za-z0-9_.-]/g, '-').slice(0, 255);
   try {
     const p = await jira(client, route`/rest/api/3/issue/${issueKey}/properties/${prop}`);
@@ -172,7 +172,7 @@ async function once(ctx, issueKey, kind, write) {
 }
 
 async function commentOnce(ctx, key, content) {
-  const client = ctx.asUser();
+  const client = ctx.asApp();
   const { commentId, reused } = await once(ctx, key, 'comment', async () => {
     const c = await jira(client, route`/rest/api/3/issue/${key}/comment`, { body: { body: { type: 'doc', version: 1, content } } });
     return { commentId: String(c.id) };
@@ -215,7 +215,7 @@ export const createDecisionDraft = {
   ),
   async run({ pageId, issueKey, title, context, need, options, consequences }, ctx) {
     inRunScope(ctx, { key: issueKey, pageId });
-    const client = ctx.asUser();
+    const client = ctx.asApp();
     const parent = await confluence(client, route`/wiki/api/v2/pages/${pageId}`);
     const storage = [
       `<p><em>Draft proposed by Decision Drift Guard for ${esc(issueKey)}. Edit before publishing.</em></p>`,
@@ -248,7 +248,7 @@ export const assignWorkItem = {
   schema: obj({ key: KEY, accountId: { type: 'string', description: 'Atlassian account ID' } }, ['key', 'accountId']),
   async run({ key, accountId }, ctx) {
     inRunScope(ctx, { key });
-    const client = ctx.asUser();
+    const client = ctx.asApp();
     await jira(client, route`/rest/api/3/issue/${key}/assignee`, { method: 'PUT', body: { accountId } });
     const back = await jira(client, route`/rest/api/3/issue/${key}?fields=assignee`);
     return { cite: ctx.cite(key), key, readBack: { assigneeAccountId: back.fields.assignee?.accountId ?? null } };
@@ -272,7 +272,7 @@ export const notifyDecisionOwner = {
   async run({ key, pageId, ownerAccountId, message }, ctx) {
     inRunScope(ctx, { key, pageId });
     // Rule, not model: only the page's own owner (or author) can be notified.
-    const page = await confluence(ctx.asUser(), route`/wiki/api/v2/pages/${pageId}`);
+    const page = await confluence(ctx.asApp(), route`/wiki/api/v2/pages/${pageId}`);
     if (ownerAccountId !== (page.ownerId ?? page.authorId)) throw new Error(`${ownerAccountId} is not the owner of page ${pageId}`);
     const content = [{ type: 'paragraph', content: [{ type: 'mention', attrs: { id: ownerAccountId } }, { type: 'text', text: ` ${message}` }] }];
     return { cite: ctx.cite(key), ...(await commentOnce(ctx, key, content)) };

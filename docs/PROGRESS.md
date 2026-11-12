@@ -16,7 +16,7 @@ Newest first. History before 12 Nov is in the hub's `docs/PROGRESS.md`.
 - #19: the Decision agent runs from the issue panel on the shared runtime (`vendor/agent`), with approvals. Checked on the dev site (4.4.0 to 4.7.0):
   - Check run on DDGD-3 and DDGD-1: "conflicts with ADR-012", 3 citations each, about $0.04 a run.
   - Exception run on DDGD-3, with each step approved in the panel: draft page 4685825 under ADR-012, DDGD-3 assigned, owner notified, each read back. 6 cited findings, about $0.12.
-  - Tools now act as the person who started the run (offline impersonation), so their own permissions apply. Writes are limited to the run's work item and decision page.
+  - Tools act as the app (Marketplace entry, no impersonation). Starting and approving need "Edit work items", checked with the person's own session. Only the starter sees the timeline. Writes are limited to the run's work item and decision page (ADR 0009).
 - #21: one live eval run of the 10 scenarios: 5 of 10 passed, 37 model calls, about $0.48 (Sonnet). The daily cap was 80 for the run and is back to 50.
   - Agent gaps: it skipped `search_decisions` when a guardrail already matched, so it missed a superseded decision (scenarios 2 and 5).
   - Wording: three answers were right in substance but missed the exact phrase the scenario looks for (scenarios 6, 8 and 9). To be checked against the saved recordings in KVS `evals:last:<n>`.
