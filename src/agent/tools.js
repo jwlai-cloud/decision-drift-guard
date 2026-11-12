@@ -1,0 +1,268 @@
+// Decision agent tools, in the shape of the shared agent runtime's tool contract
+// (hub packages/shared/agent/README.md, shared ADR 0008). Plain objects until the runtime
+// is vendored: { name, description, effect, schema, run(args, ctx) }.
+// Every Jira and Confluence call goes through ctx.asApp(), as the contract says for now.
+import { route } from '@forge/api';
+import { jira, confluence, readProjectGuardrails } from '../atlassian.js';
+import { storageToText, adfToText, issueText, norm } from '../lib/text.js';
+
+const MAX_TEXT = 6000; // the runtime cuts results over 8 KB; leave room for the other fields
+const trim = (s, n = MAX_TEXT) => (s.length > n ? `${s.slice(0, n)}…` : s);
+const obj = (properties, required) => ({ type: 'object', properties, required, additionalProperties: false });
+const KEY = { type: 'string', description: 'Work item key, e.g. DDGD-3' };
+const PAGE_ID = { type: 'string', description: 'Confluence page ID' };
+
+// Only tool objects are exported: the runtime registers Object.values(import * as tools).
+// A decision is superseded when its page carries one of these labels.
+const SUPERSEDED_LABELS = ['superseded', 'decision-superseded'];
+const pageStatus = (status, labels) =>
+  status !== 'current' ? status : labels.some((l) => SUPERSEDED_LABELS.includes(l.toLowerCase())) ? 'superseded' : 'current';
+
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const paragraphs = (text) =>
+  String(text ?? '')
+    .split(/\n{2,}/)
+    .map((p) => p.trim())
+    .filter(Boolean)
+    .map((p) => `<p>${esc(p)}</p>`)
+    .join('');
+
+// ---------- read ----------
+
+export const searchDecisions = {
+  name: 'search_decisions',
+  description:
+    'Search Confluence pages by text with CQL. Use it to find decision records (ADRs, RFCs, design decisions) that a work item might contradict. Returns page IDs, titles, spaces and a short excerpt; open a page with get_decision_page.',
+  effect: 'read',
+  schema: obj(
+    {
+      text: { type: 'string', description: 'Words to search for, e.g. "MongoDB session store"' },
+      spaceKey: { type: 'string', description: 'Optional Confluence space key to search in' },
+      limit: { type: 'integer', minimum: 1, maximum: 20, description: 'Max results, default 10' },
+    },
+    ['text'],
+  ),
+  async run({ text, spaceKey, limit = 10 }, ctx) {
+    const words = norm(text).replace(/["\\]/g, ' ');
+    const cql = `type = page AND text ~ "${words}"${spaceKey ? ` AND space = "${spaceKey.replace(/["\\]/g, '')}"` : ''}`;
+    const res = await confluence(ctx.asApp(), route`/wiki/rest/api/search?cql=${cql}&limit=${limit}`);
+    return {
+      results: (res.results ?? [])
+        .filter((r) => r.content?.id)
+        .map((r) => ({
+          cite: ctx.cite(String(r.content.id)),
+          pageId: String(r.content.id),
+          title: r.content.title,
+          space: r.resultGlobalContainer?.title ?? null,
+          excerpt: trim(norm(r.excerpt).replace(/@@@(end)?hl@@@/g, ''), 300),
+        })),
+    };
+  },
+};
+
+export const getDecisionPage = {
+  name: 'get_decision_page',
+  description:
+    'Read one Confluence decision page: title, text, owner and whether the decision is current or superseded (a superseded decision no longer binds new work). Use it before saying a work item conflicts with a decision.',
+  effect: 'read',
+  schema: obj({ pageId: PAGE_ID }, ['pageId']),
+  async run({ pageId }, ctx) {
+    const client = ctx.asApp();
+    const p = await confluence(client, route`/wiki/api/v2/pages/${pageId}?body-format=storage`);
+    const labels = ((await confluence(client, route`/wiki/api/v2/pages/${pageId}/labels?limit=250`)).results ?? []).map((l) => l.name);
+    return {
+      cite: ctx.cite(String(p.id)),
+      pageId: String(p.id),
+      title: p.title,
+      status: pageStatus(p.status, labels),
+      labels,
+      spaceId: p.spaceId,
+      ownerAccountId: p.ownerId ?? p.authorId ?? null,
+      url: (p._links?.base ?? '') + (p._links?.webui ?? ''),
+      text: trim(storageToText(p.body?.storage?.value ?? '')),
+    };
+  },
+};
+
+export const listGuardrails = {
+  name: 'list_guardrails',
+  description:
+    "List the confirmed guardrails for a Jira project: rules people approved from decision pages, each with the page's exact quote and an optional component or label scope. These are the fast, trusted path; check them first.",
+  effect: 'read',
+  schema: obj({ projectKey: { type: 'string', description: 'Jira project key, e.g. DDGD' } }, ['projectKey']),
+  async run({ projectKey }, ctx) {
+    const active = (await readProjectGuardrails(ctx.asApp(), projectKey)).filter((g) => g.status === 'active');
+    return {
+      total: active.length,
+      // ponytail: first 12, trimmed, to stay under the runtime's 8 KB result cut. Add paging if projects grow past that.
+      guardrails: active.slice(0, 12).map((g) => ({
+          cite: ctx.cite(g.id),
+          id: g.id,
+          text: trim(g.text ?? '', 200),
+          quote: trim(g.quote ?? '', 300),
+          pageId: g.pageId,
+          pageTitle: g.pageTitle,
+          components: g.components ?? [],
+          labels: g.labels ?? [],
+          notAConflict: (g.dismissReasons ?? []).slice(-2).map((d) => ({ issueKey: d.issueKey, reason: trim(d.reason ?? '', 100) })),
+        })),
+    };
+  },
+};
+
+export const getWorkItem = {
+  name: 'get_work_item',
+  description:
+    'Read one Jira work item: summary, description, status, assignee, components, labels and its last 10 field changes. Use it to see what the work plans to do and how that changed.',
+  effect: 'read',
+  schema: obj({ key: KEY }, ['key']),
+  async run({ key }, ctx) {
+    const client = ctx.asApp();
+    const i = await jira(client, route`/rest/api/3/issue/${key}?fields=summary,description,status,assignee,project,components,labels`);
+    const f = i.fields;
+    // The changelog is oldest first: read the total, then the last page.
+    const { total = 0 } = await jira(client, route`/rest/api/3/issue/${key}/changelog?maxResults=1`);
+    const last = total ? await jira(client, route`/rest/api/3/issue/${key}/changelog?startAt=${Math.max(0, total - 10)}&maxResults=10`) : { values: [] };
+    const history = (last.values ?? [])
+      .flatMap((h) => (h.items ?? []).map((it) => ({ at: h.created, by: h.author?.displayName ?? null, field: it.field, from: it.fromString, to: it.toString })))
+      .slice(-10)
+      .map((c) => ({ ...c, from: c.from && trim(c.from, 150), to: c.to && trim(c.to, 150) }));
+    return {
+      cite: ctx.cite(i.key),
+      key: i.key,
+      projectKey: f.project?.key,
+      summary: trim(f.summary ?? '', 255),
+      text: trim(issueText(f.summary, f.description), 3500),
+      status: f.status?.name ?? null,
+      assignee: f.assignee?.displayName ?? null,
+      components: (f.components ?? []).slice(0, 10).map((c) => c.name),
+      labels: (f.labels ?? []).slice(0, 10),
+      history,
+    };
+  },
+};
+
+// ---------- write ----------
+
+// A write happens once per idempotency key. The key maps to a Jira issue property on the work
+// item that stores what was written, so a retried call finds it and does not write again.
+// ponytail: check-then-write, not atomic. Two copies of one step running at once could both
+// write; the runtime runs a step once unless it crashed.
+async function once(ctx, issueKey, kind, write) {
+  const client = ctx.asApp();
+  const prop = `ddg-${kind}-${ctx.idempotencyKey}`.replace(/[^A-Za-z0-9_.-]/g, '-').slice(0, 255);
+  try {
+    const p = await jira(client, route`/rest/api/3/issue/${issueKey}/properties/${prop}`);
+    if (p?.value) return { ...p.value, reused: true };
+  } catch (e) {
+    if (e.status !== 404) throw e;
+  }
+  const value = await write();
+  await jira(client, route`/rest/api/3/issue/${issueKey}/properties/${prop}`, { method: 'PUT', body: value });
+  return { ...value, reused: false };
+}
+
+async function commentOnce(ctx, key, content) {
+  const client = ctx.asApp();
+  const { commentId, reused } = await once(ctx, key, 'comment', async () => {
+    const c = await jira(client, route`/rest/api/3/issue/${key}/comment`, { body: { body: { type: 'doc', version: 1, content } } });
+    return { commentId: String(c.id) };
+  });
+  const back = await jira(client, route`/rest/api/3/issue/${key}/comment/${commentId}`);
+  return { commentId, readBack: trim(adfToText(back.body).trim(), 1000), reused };
+}
+
+export const addComment = {
+  name: 'add_comment',
+  description: 'Post a plain-text comment on a Jira work item as the app. Use it to explain a conflict with a decision, citing both sides.',
+  effect: 'write',
+  schema: obj({ key: KEY, text: { type: 'string', minLength: 1, maxLength: 3000 } }, ['key', 'text']),
+  async run({ key, text }, ctx) {
+    const content = String(text)
+      .split(/\n{2,}/)
+      .filter((p) => p.trim())
+      .map((p) => ({ type: 'paragraph', content: [{ type: 'text', text: p.trim() }] }));
+    return { cite: ctx.cite(key), ...(await commentOnce(ctx, key, content)) };
+  },
+};
+
+export const createDecisionDraft = {
+  name: 'create_decision_draft',
+  description:
+    'Create an unpublished draft page that proposes superseding a decision, as a child of the decision page. Sections: context, the conflicting need, options, consequences. A person edits and publishes it; nothing changes until they do.',
+  effect: 'write',
+  schema: obj(
+    {
+      pageId: { ...PAGE_ID, description: 'The decision page being superseded' },
+      issueKey: { ...KEY, description: 'The work item that needs the exception' },
+      title: { type: 'string', minLength: 1, maxLength: 200 },
+      context: { type: 'string' },
+      need: { type: 'string', description: 'What the work item needs that the decision forbids' },
+      options: { type: 'string' },
+      consequences: { type: 'string' },
+    },
+    ['pageId', 'issueKey', 'title', 'context', 'need', 'options', 'consequences'],
+  ),
+  async run({ pageId, issueKey, title, context, need, options, consequences }, ctx) {
+    const client = ctx.asApp();
+    const parent = await confluence(client, route`/wiki/api/v2/pages/${pageId}`);
+    const storage = [
+      `<p><em>Draft proposed by Decision Drift Guard for ${esc(issueKey)}. Edit before publishing.</em></p>`,
+      `<h2>Context</h2>${paragraphs(context)}`,
+      `<h2>The conflicting need</h2>${paragraphs(need)}`,
+      `<h2>Options</h2>${paragraphs(options)}`,
+      `<h2>Consequences</h2>${paragraphs(consequences)}`,
+    ].join('');
+    const { draftId, editUrl } = await once(ctx, issueKey, 'draft', async () => {
+      const p = await confluence(client, route`/wiki/api/v2/pages`, {
+        body: { spaceId: parent.spaceId, status: 'draft', title, parentId: String(pageId), body: { representation: 'storage', value: storage } },
+      });
+      const base = p._links?.base ?? '';
+      return { draftId: String(p.id), editUrl: base + (p._links?.editui ?? p._links?.webui ?? '') };
+    });
+    const back = await confluence(client, route`/wiki/api/v2/pages/${draftId}?get-draft=true`);
+    return {
+      cite: ctx.cite(draftId),
+      pageId: draftId,
+      editUrl,
+      readBack: { title: back.title, status: back.status, parentId: String(back.parentId ?? '') },
+    };
+  },
+};
+
+export const assignWorkItem = {
+  name: 'assign_work_item',
+  description: 'Assign a Jira work item to a person, e.g. the decision owner who has to rule on an exception.',
+  effect: 'write',
+  schema: obj({ key: KEY, accountId: { type: 'string', description: 'Atlassian account ID' } }, ['key', 'accountId']),
+  async run({ key, accountId }, ctx) {
+    const client = ctx.asApp();
+    await jira(client, route`/rest/api/3/issue/${key}/assignee`, { method: 'PUT', body: { accountId } });
+    const back = await jira(client, route`/rest/api/3/issue/${key}?fields=assignee`);
+    return { cite: ctx.cite(key), key, readBack: { assigneeAccountId: back.fields.assignee?.accountId ?? null } };
+  },
+};
+
+export const notifyDecisionOwner = {
+  name: 'notify_decision_owner',
+  description:
+    "Mention a decision page's owner in a comment on the work item, which sends them a notification. The account must be the page's owner (see get_decision_page). Use it once there is a draft for them to review. Can't be undone.",
+  effect: 'irreversible',
+  schema: obj(
+    {
+      key: KEY,
+      pageId: { ...PAGE_ID, description: 'The decision page whose owner is notified' },
+      ownerAccountId: { type: 'string', description: 'Atlassian account ID of the decision owner' },
+      message: { type: 'string', minLength: 1, maxLength: 1000 },
+    },
+    ['key', 'pageId', 'ownerAccountId', 'message'],
+  ),
+  async run({ key, pageId, ownerAccountId, message }, ctx) {
+    // Rule, not model: only the page's own owner (or author) can be notified.
+    const page = await confluence(ctx.asApp(), route`/wiki/api/v2/pages/${pageId}`);
+    if (ownerAccountId !== (page.ownerId ?? page.authorId)) throw new Error(`${ownerAccountId} is not the owner of page ${pageId}`);
+    const content = [{ type: 'paragraph', content: [{ type: 'mention', attrs: { id: ownerAccountId } }, { type: 'text', text: ` ${message}` }] }];
+    return { cite: ctx.cite(key), ...(await commentOnce(ctx, key, content)) };
+  },
+};
+
