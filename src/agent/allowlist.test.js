@@ -73,3 +73,22 @@ test('crafted out-of-scope arguments are refused', async () => {
   await assert.rejects(tools.listGuardrails.run({ projectKey: 'DDGD/../HR' }, ctx), /only read project DDGD/);
   assert.deepEqual(calls, []); // nothing reached Jira or Confluence
 });
+
+test('the runtime rejects crafted arguments by schema, before any tool runs', async () => {
+  const { defineTools, checkArgs } = await import('@codegeist/agent');
+  const toolModule = await import('./tools.js');
+  const tools = defineTools(Object.values(toolModule)); // throws at startup on an unsupported keyword
+  const bad = [
+    ['get_work_item', { key: 'DDGD-3/../HR-1' }],
+    ['get_work_item', { key: 'ddgd-3' }],
+    ['get_decision_page', { pageId: '7/../99' }],
+    ['get_decision_page', { pageId: '07' }],
+    ['list_guardrails', { projectKey: 'DDGD/../HR' }],
+    ['assign_work_item', { key: 'DDGD-3', accountId: 'a/../b' }],
+    ['search_decisions', { text: 'x', spaceKey: 'A" OR space = "B' }],
+    ['get_work_item', { key: 'DDGD-3', extra: 1 }],
+  ];
+  for (const [name, args] of bad) assert.equal(checkArgs(tools.get(name), args).ok, false, `${name} ${JSON.stringify(args)}`);
+  assert.equal(checkArgs(tools.get('get_work_item'), { key: 'DDGD-3' }).ok, true);
+  assert.equal(checkArgs(tools.get('assign_work_item'), { key: 'DDGD-3', accountId: '712020:f8fd6e2d-7aa5-40aa-8806-c798c370e440' }).ok, true);
+});
