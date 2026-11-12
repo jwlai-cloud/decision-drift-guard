@@ -53,6 +53,7 @@ test('every tool meets the runtime contract', () => {
     create_decision_draft: 'write',
     assign_work_item: 'write',
     notify_decision_owner: 'irreversible',
+    record_verdict: 'read',
   });
 });
 

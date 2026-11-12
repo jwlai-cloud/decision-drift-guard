@@ -283,3 +283,24 @@ export const notifyDecisionOwner = {
   },
 };
 
+
+// ---------- verdict ----------
+
+export const recordVerdict = {
+  name: 'record_verdict',
+  description:
+    'Record your verdict for the work item once, after you have checked it and before your final answer: conflict, no_conflict, or could_not_check when a page or work item you needed could not be read. Changes nothing.',
+  effect: 'read',
+  schema: obj(
+    {
+      verdict: { type: 'string', enum: ['conflict', 'no_conflict', 'could_not_check'] },
+      decisionPageId: { type: 'string', description: 'For a conflict: the decision page it conflicts with' },
+      reason: { type: 'string', description: 'One sentence' },
+    },
+    ['verdict', 'reason'],
+  ),
+  async run({ verdict, decisionPageId, reason }) {
+    if (!['conflict', 'no_conflict', 'could_not_check'].includes(verdict)) throw new Error(`Unknown verdict: ${verdict}`);
+    return { verdict, decisionPageId: decisionPageId ?? null, reason: trim(String(reason ?? ''), 300) };
+  },
+};
