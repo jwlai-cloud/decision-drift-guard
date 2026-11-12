@@ -10,8 +10,11 @@ import { storageToText, adfToText, issueText, norm } from '../lib/text.js';
 const MAX_TEXT = 6000; // the runtime cuts results over 8 KB; leave room for the other fields
 const trim = (s, n = MAX_TEXT) => (s.length > n ? `${s.slice(0, n)}…` : s);
 const obj = (properties, required) => ({ type: 'object', properties, required, additionalProperties: false });
-const KEY = { type: 'string', description: 'Work item key, e.g. DDGD-3' };
-const PAGE_ID = { type: 'string', description: 'Confluence page ID' };
+// Patterns: the runtime checks them before a tool runs. The exact-match scope checks below stay.
+const KEY = { type: 'string', pattern: '^[A-Z][A-Z0-9_]{0,9}-[1-9][0-9]{0,8}$', description: 'Work item key, e.g. DDGD-3' };
+const PAGE_ID = { type: 'string', pattern: '^[1-9][0-9]{0,19}$', description: 'Confluence page ID' };
+const ACCOUNT_ID = { type: 'string', pattern: '^[A-Za-z0-9:_-]{1,128}$', description: 'Atlassian account ID' };
+const PROJECT_KEY = { type: 'string', pattern: '^[A-Z][A-Z0-9_]{0,9}$', description: 'Jira project key, e.g. DDGD' };
 
 // Only tool objects are exported: the runtime registers Object.values(import * as tools).
 // A decision is superseded when its page carries one of these labels.
@@ -47,7 +50,7 @@ export const searchDecisions = {
   schema: obj(
     {
       text: { type: 'string', description: 'Words to search for, e.g. "MongoDB session store"' },
-      spaceKey: { type: 'string', description: 'Optional Confluence space key to search in' },
+      spaceKey: { type: 'string', pattern: '^[A-Za-z0-9~_-]{1,255}$', description: 'Optional Confluence space key to search in' },
       limit: { type: 'integer', minimum: 1, maximum: 20, description: 'Max results, default 10' },
     },
     ['text'],
@@ -104,7 +107,7 @@ export const listGuardrails = {
   description:
     "List the confirmed guardrails for a Jira project: rules people approved from decision pages, each with the page's exact quote and an optional component or label scope. These are the fast, trusted path; check them first.",
   effect: 'read',
-  schema: obj({ projectKey: { type: 'string', description: 'Jira project key, e.g. DDGD' } }, ['projectKey']),
+  schema: obj({ projectKey: PROJECT_KEY }, ['projectKey']),
   async run({ projectKey }, ctx) {
     // A run reads only its own project, and only guardrails whose page its starter can open.
     if (ctx.input?.projectKey && projectKey !== ctx.input.projectKey) throw new Error(`This run may only read project ${ctx.input.projectKey}.`);
@@ -254,7 +257,7 @@ export const assignWorkItem = {
   name: 'assign_work_item',
   description: 'Assign a Jira work item to a person, e.g. the decision owner who has to rule on an exception.',
   effect: 'write',
-  schema: obj({ key: KEY, accountId: { type: 'string', description: 'Atlassian account ID' } }, ['key', 'accountId']),
+  schema: obj({ key: KEY, accountId: ACCOUNT_ID }, ['key', 'accountId']),
   async run({ key, accountId }, ctx) {
     inRunScope(ctx, { key });
     const client = ctx.asApp();
@@ -273,7 +276,7 @@ export const notifyDecisionOwner = {
     {
       key: KEY,
       pageId: { ...PAGE_ID, description: 'The decision page whose owner is notified' },
-      ownerAccountId: { type: 'string', description: 'Atlassian account ID of the decision owner' },
+      ownerAccountId: { ...ACCOUNT_ID, description: 'Atlassian account ID of the decision owner' },
       message: { type: 'string', minLength: 1, maxLength: 1000 },
     },
     ['key', 'pageId', 'ownerAccountId', 'message'],
@@ -299,7 +302,7 @@ export const recordVerdict = {
   schema: obj(
     {
       verdict: { type: 'string', enum: ['conflict', 'no_conflict', 'could_not_check'] },
-      decisionPageId: { type: 'string', description: 'For a conflict: the decision page it conflicts with' },
+      decisionPageId: { ...PAGE_ID, description: 'For a conflict: the decision page it conflicts with' },
       reason: { type: 'string', description: 'One sentence' },
     },
     ['verdict', 'reason'],
