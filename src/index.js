@@ -17,19 +17,20 @@ resolver.define('startExtract', async ({ context }) => {
   const pageId = context.extension?.content?.id;
   if (!pageId) throw new Error('No page in context.');
   const page = await getPage(asUser(), pageId);
-  let projectKeys = [];
+  let projects = [];
   try {
-    const projects = await jira(asUser(), route`/rest/api/3/project/search?maxResults=100`);
-    projectKeys = (projects.values ?? []).map((p) => p.key);
+    const res = await jira(asUser(), route`/rest/api/3/project/search?maxResults=100&orderBy=name`);
+    projects = (res.values ?? []).map((p) => ({ key: p.key, name: p.name }));
   } catch (e) {
     console.warn(`could not list Jira projects: ${e.message}`);
   }
+  const projectKeys = projects.map((p) => p.key);
   const existing = (await guardrailsForPage(pageId)).filter((g) => g.status === 'active');
   const jobId = randomUUID();
   await setJob(jobId, { status: 'pending' });
   // ponytail: page text capped at 60k chars to fit the queue payload. Chunk long pages if this bites.
   await enqueue({ type: 'extract', jobId, projectKeys, page: { id: page.id, title: page.title, text: storageToText(page.storage).slice(0, 60_000) } });
-  return { jobId, projectKeys, existing, page: { id: page.id, title: page.title } };
+  return { jobId, projectKeys, projects, existing, page: { id: page.id, title: page.title } };
 });
 
 resolver.define('getJob', async ({ payload }) => (await getJob(String(payload.jobId))) ?? { status: 'pending' });

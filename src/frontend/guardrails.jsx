@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import ForgeReconciler, { Text, Stack, Inline, Box, Button, SectionMessage, Spinner, Textfield, Heading, Label, Em, Lozenge } from '@forge/react';
+import ForgeReconciler, { Text, Stack, Inline, Box, Button, SectionMessage, Spinner, Textfield, Heading, Label, Em, Lozenge, Select } from '@forge/react';
 import { invoke, view } from '@forge/bridge';
 
 const App = () => {
@@ -62,6 +62,7 @@ const App = () => {
     );
   }
 
+  const options = (info?.projects ?? []).map((p) => ({ label: `${p.name} (${p.key})`, value: p.key }));
   const missingScope = (items ?? []).some((it) => !it.projectKey.trim());
 
   return (
@@ -101,7 +102,6 @@ const App = () => {
         <Text>
           Confirm, edit or drop each one. Only confirmed guardrails are checked.
           {job?.dropped > 0 ? ` ${job.dropped} proposal${job.dropped === 1 ? ' was' : 's were'} dropped because the quote was not on the page word for word.` : ''}
-          {info.projectKeys.length > 0 ? ` Jira projects: ${info.projectKeys.join(', ')}.` : ''}
         </Text>
       )}
       {(items ?? []).map((it) => (
@@ -114,8 +114,20 @@ const App = () => {
             </Text>
             <Inline space="space.100" alignBlock="end">
               <Stack space="space.050">
-                <Label labelFor={`project-${it.n}`}>Jira project key (required)</Label>
-                <Textfield id={`project-${it.n}`} defaultValue={it.projectKey} onChange={(e) => edit(it.n, 'projectKey', e.target.value)} placeholder="e.g. PAY" />
+                <Label labelFor={`project-${it.n}`}>Jira project (required)</Label>
+                {options.length > 0 ? (
+                  <Select
+                    inputId={`project-${it.n}`}
+                    options={options}
+                    value={options.find((o) => o.value === it.projectKey) ?? null}
+                    onChange={(o) => edit(it.n, 'projectKey', o?.value ?? '')}
+                    placeholder="Choose a project"
+                    isSearchable
+                  />
+                ) : (
+                  // ponytail: project list failed to load; typing the key still works.
+                  <Textfield id={`project-${it.n}`} defaultValue={it.projectKey} onChange={(e) => edit(it.n, 'projectKey', e.target.value)} placeholder="e.g. PAY" />
+                )}
               </Stack>
               <Stack space="space.050">
                 <Label labelFor={`components-${it.n}`}>Components (optional)</Label>
@@ -144,7 +156,7 @@ const App = () => {
           </Button>
         </Inline>
       )}
-      {items && missingScope && <Text>Every guardrail needs a Jira project key. A guardrail without a scope never fires.</Text>}
+      {items && missingScope && <Text>Every guardrail needs a Jira project. A guardrail without a scope never fires.</Text>}
     </Stack>
   );
 };
