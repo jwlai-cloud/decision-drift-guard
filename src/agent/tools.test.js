@@ -29,7 +29,7 @@ function fakeCtx(routes) {
     return { ok: true, status: 200, text: async () => (out === undefined ? '' : JSON.stringify(out)) };
   };
   const client = { requestJira: handle, requestConfluence: handle };
-  return { calls, ctx: { runId: 'r1', callId: 'c1', input: {}, idempotencyKey: 'r1:c1', cite: (id) => `c1:${id}`, asApp: () => client, log() {} } };
+  return { calls, ctx: { runId: 'r1', callId: 'c1', input: {}, idempotencyKey: 'r1:c1', cite: (id) => `c1:${id}`, asApp: () => client, asUser: () => client, log() {} } };
 }
 
 test('every tool meets the runtime contract', () => {
@@ -189,4 +189,15 @@ test('list_guardrails caps count and field length', async () => {
   assert.equal(out.total, 30);
   assert.equal(out.guardrails.length, 12);
   assert.ok(JSON.stringify(out).length < 8000);
+});
+
+test('writes stay on the run\'s work item and decision page', async () => {
+  const { ctx } = fakeCtx({});
+  ctx.input = { issueKey: 'DDGD-3', pageId: '7' };
+  await assert.rejects(addComment.run({ key: 'SEC-1', text: 'x' }, ctx), /only change DDGD-3/);
+  await assert.rejects(assignWorkItem.run({ key: 'SEC-1', accountId: 'a' }, ctx), /only change DDGD-3/);
+  await assert.rejects(createDecisionDraft.run({ pageId: '8', issueKey: 'DDGD-3', title: 't', context: 'c', need: 'n', options: 'o', consequences: 'c' }, ctx), /only use decision page 7/);
+  await assert.rejects(notifyDecisionOwner.run({ key: 'DDGD-3', pageId: '8', ownerAccountId: 'a', message: 'm' }, ctx), /only use decision page 7/);
+  ctx.input = { issueKey: 'DDGD-3' }; // a check run has no page: no drafts or notifications
+  await assert.rejects(createDecisionDraft.run({ pageId: '7', issueKey: 'DDGD-3', title: 't', context: 'c', need: 'n', options: 'o', consequences: 'c' }, ctx), /\(none\)/);
 });

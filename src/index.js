@@ -4,6 +4,10 @@ import { asApp, asUser, route, jira, getIssue, getPage, createPage } from './atl
 import { timelineRows } from '@codegeist/agent';
 import { agent } from './agent/index.js';
 import { agentGoal } from './agent/goals.js';
+import { chat } from '@forge/llm';
+import { runScenario } from '@codegeist/agent/evals.js';
+import { agentConfig } from './agent/config.js';
+import { scenarios } from './agent/evals/scenarios.js';
 import { kvs, getCheck, setCheck, getJob, setJob, getGuardrail, saveGuardrail, retireGuardrail, guardrailsForPage, addDismissReason } from './store.js';
 import { enqueue, issueState, runCheck, runExtract } from './jobs.js';
 import { demoPage, demoProject, demoIssue } from './demo.js';
@@ -155,11 +159,15 @@ resolver.define('agentRun', ({ context }) => agentView(issueIdOf(context)));
 resolver.define('agentStart', async ({ payload, context }) => {
   const issueId = issueIdOf(context);
   const issue = await getIssue(asApp(), issueId);
+  const mode = String(payload.mode);
+  const open = await kvs.get(runKey(issueId)).then((id) => id && agent.get(id));
+  if (['queued', 'running', 'awaiting_approval'].includes(open?.status)) throw new Error('An agent run is still open on this work item. Finish it first.');
   const check = await getCheck(issueId);
-  const guardrail = check?.guardrailId ? await getGuardrail(issue.projectKey, check.guardrailId) : undefined;
+  if (mode === 'exception' && check?.status !== 'conflict') throw new Error('There is no open conflict to request an exception for.');
+  const guardrail = mode === 'exception' ? await getGuardrail(issue.projectKey, check.guardrailId) : undefined;
   const { runId } = await agent.start({
-    goal: agentGoal(String(payload.mode), issue, guardrail),
-    input: { issueKey: issue.key, projectKey: issue.projectKey },
+    goal: agentGoal(mode, issue, guardrail),
+    input: { issueKey: issue.key, projectKey: issue.projectKey, ...(guardrail?.pageId && { pageId: String(guardrail.pageId) }) },
     startedBy: context.accountId,
   });
   await kvs.set(runKey(issueId), runId);
@@ -209,4 +217,26 @@ export async function runJob(event) {
     return;
   }
   console.warn(`unknown job type: ${body.type}`);
+}
+
+// ---------- Live evals (static web trigger, hub packages/shared/agent/README.md "Evals") ----------
+// One scenario per request. Spends real model calls, so it needs the EVAL_TOKEN secret.
+
+export async function liveEvals(req) {
+  const token = process.env.EVAL_TOKEN;
+  const n = Number(req.queryParameters?.scenario?.[0]);
+  const s = Number.isInteger(n) ? scenarios[n] : undefined;
+  if (!token || req.headers?.['x-eval-token']?.[0] !== token || !s) return { outputKey: 'end' };
+  const { name, pass, failures, recording, run } = await runScenario(agentConfig, s, { chat, capKvs: kvs });
+  // `attempted` is this app's own check (ADR 0008): the model asked for the tool, even if it failed.
+  const tried = recording.flatMap((r) => (r.choices?.[0]?.message?.tool_calls ?? []).map((c) => c.function.name));
+  const missing = (s.expect.attempted ?? []).filter((t) => !tried.includes(t)).map((t) => `${t} was not tried`);
+  const ok = pass && missing.length === 0;
+  console.log(JSON.stringify({ eval: name, pass: ok, failures: [...failures, ...missing], modelCalls: run.modelCalls, costUsd: run.costUsd }));
+  try {
+    await kvs.set(`evals:last:${n}`, { name, pass: ok, failures: [...failures, ...missing], answer: run.answer, recording });
+  } catch (e) {
+    console.log(JSON.stringify({ eval: name, recordingNotSaved: e.message }));
+  }
+  return { outputKey: ok ? 'pass' : 'fail' };
 }

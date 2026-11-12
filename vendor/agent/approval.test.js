@@ -145,16 +145,20 @@ test('cancel stops a waiting run; resume re-queues a running one', async () => {
   assert.equal((await b.agent.get(r.runId)).status, 'done');
 });
 
-test('asUser throws in agent steps; asApp works', async () => {
+test('asUser impersonates the person who started the run; a run with no user must use asApp', async () => {
   const seen = [];
   const who = {
     name: 'who', description: '', effect: 'read', schema: { type: 'object' },
-    run: async (_, ctx) => { seen.push(ctx.asApp()); try { ctx.asUser(); } catch (e) { seen.push(e.message); } },
+    run: async (_, ctx) => { seen.push(ctx.asApp()); try { seen.push(ctx.asUser()); } catch (e) { seen.push(e.message); } },
   };
-  const { agent, queue } = setup([callTools(['who', {}]), say('ok')], { tools: [who], api: { asApp: () => 'app', asUser: () => 'user' } });
-  await agent.start({ goal: 'g' });
-  await drain(agent, queue);
-  assert.deepEqual(seen, ['app', 'asUser() is not available in agent steps: use asApp()']);
+  const api = { asApp: () => 'app', asUser: (id) => `user:${id}` };
+  const a = setup([callTools(['who', {}]), say('ok')], { tools: [who], api });
+  await a.agent.start({ goal: 'g', startedBy: 'u1' });
+  await drain(a.agent, a.queue);
+  const b = setup([callTools(['who', {}]), say('ok')], { tools: [who], api });
+  await b.agent.start({ goal: 'g' });
+  await drain(b.agent, b.queue);
+  assert.deepEqual(seen, ['app', 'user:u1', 'app', 'this run has no user (startedBy): use asApp()']);
 });
 
 // ---- races (review of PR #15) ----
@@ -265,4 +269,10 @@ test('an unauthorised caller learns nothing about the run', async () => {
   const { runId } = await agent.start({ goal: 'g', startedBy: 'u1' });
   await drain(agent, queue);
   await assert.rejects(agent.approve(runId, 'c99', { accountId: 'x' }), /not allowed/);
+});
+
+test('start rejects a startedBy that is not an account ID string', async () => {
+  const { agent } = setup([]);
+  await assert.rejects(agent.start({ goal: 'g', startedBy: { id: 'u1' } }), /startedBy must be an account ID/);
+  await assert.rejects(agent.start({ goal: 'g', startedBy: '' }), /startedBy must be an account ID/);
 });

@@ -1,5 +1,6 @@
 // The two model-backed jobs. Both run in the async consumer, not in a UI resolver
 // (UI resolvers time out at 25 s; the consumer has 300 s).
+import { capFromEnv } from './agent/config.js';
 import { chat } from '@forge/llm';
 import { Queue } from '@forge/events';
 import { createLlm, MODELS, hash } from '@codegeist/llm';
@@ -15,8 +16,7 @@ import { CHECK_SYSTEM, checkUser, validateCheck, resolveCheck } from './lib/chec
 const modelDown = async () => {
   throw new Error('model down (DDG_MODEL_DOWN is set)');
 };
-const capVar = Number(process.env.DDG_DAILY_CAP);
-const dailyCap = process.env.DDG_DAILY_CAP && Number.isInteger(capVar) && capVar >= 0 ? capVar : 50;
+const dailyCap = capFromEnv(process.env.DDG_DAILY_CAP);
 if (process.env.DDG_MODEL_DOWN === '1' || dailyCap !== 50) console.warn(`DDG test knobs on: DDG_MODEL_DOWN=${process.env.DDG_MODEL_DOWN ?? ''} dailyCap=${dailyCap}`);
 const llm = createLlm({ chat: process.env.DDG_MODEL_DOWN === '1' ? modelDown : chat, store: kvs, dailyCap });
 const queue = new Queue({ key: 'ddg-jobs' });

@@ -183,11 +183,11 @@ const App = () => {
         <Heading as="h4">Decision agent</Heading>
         <Text>The agent searches decision pages, checks they are current, and cites both sides. It asks before it changes anything.</Text>
         <Inline space="space.100" shouldWrap>
-          <Button isDisabled={agentBusy || agentWorking} onClick={() => agentCall('agentStart', { mode: 'check' })}>
+          <Button isDisabled={agentBusy || agentOpen} onClick={() => agentCall('agentStart', { mode: 'check' })}>
             Check with the agent
           </Button>
           {check?.status === 'conflict' && (
-            <Button isDisabled={agentBusy || agentWorking} onClick={() => agentCall('agentStart', { mode: 'exception' })}>
+            <Button isDisabled={agentBusy || agentOpen} onClick={() => agentCall('agentStart', { mode: 'exception' })}>
               Draft an exception with the agent
             </Button>
           )}
