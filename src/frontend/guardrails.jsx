@@ -9,6 +9,21 @@ const App = () => {
   const [error, setError] = useState(null);
   const [saving, setSaving] = useState(false);
   const [result, setResult] = useState(null);
+  const [retiring, setRetiring] = useState(null);
+  const active = (info?.existing ?? []).filter((g) => g.status === 'active');
+
+  const retire = async (id) => {
+    setRetiring(id);
+    setError(null);
+    try {
+      const existing = await invoke('retireGuardrail', { id });
+      setInfo((i) => ({ ...i, existing }));
+    } catch (e) {
+      setError(e.message ?? String(e));
+    } finally {
+      setRetiring(null);
+    }
+  };
 
   useEffect(() => {
     invoke('startExtract')
@@ -74,12 +89,20 @@ const App = () => {
         </SectionMessage>
       )}
       {info?.existing?.length > 0 && (
-        <SectionMessage appearance="information" title={`This page already has ${info.existing.length} active guardrail${info.existing.length === 1 ? '' : 's'}`}>
+        <SectionMessage appearance="information" title={active.length ? `This page already has ${active.length} active guardrail${active.length === 1 ? '' : 's'}` : 'All guardrails from this page are retired'}>
           {info.existing.map((g) => (
-            <Text key={g.id}>
-              {g.text} <Lozenge>{g.projectKey}</Lozenge>
-            </Text>
+            <Inline key={g.id} space="space.100" alignBlock="center" spread="space-between">
+              <Text>
+                {g.text} <Lozenge>{g.projectKey}</Lozenge> {g.status !== 'active' && <Lozenge appearance="removed">Retired</Lozenge>}
+              </Text>
+              {g.status === 'active' && (
+                <Button appearance="subtle" isDisabled={retiring === g.id} onClick={() => retire(g.id)}>
+                  Retire
+                </Button>
+              )}
+            </Inline>
           ))}
+          <Text>A retired guardrail stops flagging work items. It stays listed here.</Text>
         </SectionMessage>
       )}
       {!items && !error && (

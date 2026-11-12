@@ -1,7 +1,7 @@
 import Resolver from '@forge/resolver';
 import { randomUUID } from 'node:crypto';
 import { asUser, route, jira, getPage, createPage } from './atlassian.js';
-import { getCheck, setCheck, getJob, setJob, getGuardrail, saveGuardrail, guardrailsForPage, addDismissReason } from './store.js';
+import { getCheck, setCheck, getJob, setJob, getGuardrail, saveGuardrail, retireGuardrail, guardrailsForPage, addDismissReason } from './store.js';
 import { enqueue, issueState, runCheck, runExtract } from './jobs.js';
 import { demoPage, demoProject, demoIssue } from './demo.js';
 import { storageToText, containsVerbatim, norm, csv } from './lib/text.js';
@@ -26,7 +26,7 @@ resolver.define('startExtract', async ({ context }) => {
     console.warn(`could not list Jira projects: ${e.message}`);
   }
   const projectKeys = projects.map((p) => p.key);
-  const existing = (await guardrailsForPage(pageId)).filter((g) => g.status === 'active');
+  const existing = await guardrailsForPage(pageId); // active and retired; the UI labels them
   const jobId = randomUUID();
   await setJob(jobId, { status: 'pending' });
   // ponytail: page text capped at 60k chars to fit the queue payload. Chunk long pages if this bites.
@@ -57,6 +57,13 @@ resolver.define('saveGuardrails', async ({ payload, context }) => {
     }
   }
   return { saved: saved.length, rejected };
+});
+
+resolver.define('retireGuardrail', async ({ payload, context }) => {
+  const pageId = context.extension?.content?.id;
+  if (!pageId) throw new Error('No page in context.');
+  await retireGuardrail(String(payload.id), pageId);
+  return guardrailsForPage(pageId);
 });
 
 // ---------- Jira: issue panel ----------
