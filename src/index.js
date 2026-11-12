@@ -8,6 +8,9 @@ import { chat } from '@forge/llm';
 import { runScenario } from '@codegeist/agent/evals.js';
 import { agentConfig } from './agent/config.js';
 import { scenarios } from './agent/evals/scenarios.js';
+import { extraFailures } from './agent/evals/checks.js';
+import { buildAllowlist } from './agent/allowlist.js';
+import { guardrailsForProject } from './store.js';
 import { kvs, getCheck, setCheck, getJob, setJob, getGuardrail, saveGuardrail, retireGuardrail, guardrailsForPage, addDismissReason } from './store.js';
 import { enqueue, issueState, runCheck, runExtract } from './jobs.js';
 import { demoPage, demoProject, demoIssue } from './demo.js';
@@ -176,9 +179,12 @@ resolver.define('agentStart', async ({ payload, context }) => {
   const check = await getCheck(issueId);
   if (mode === 'exception' && check?.status !== 'conflict') throw new Error('There is no open conflict to request an exception for.');
   const guardrail = mode === 'exception' ? await getGuardrail(issue.projectKey, check.guardrailId) : undefined;
+  // The person is present here, so this search runs with their own rights (ADR 0009).
+  const allowedPages = await buildAllowlist(asUser(), (await guardrailsForProject(issue.projectKey)).map((g) => g.pageId));
+  if (guardrail && !allowedPages.includes(String(guardrail.pageId))) throw new Error('You cannot open the decision page this conflict comes from.');
   const { runId } = await agent.start({
     goal: agentGoal(mode, issue, guardrail),
-    input: { issueKey: issue.key, projectKey: issue.projectKey, ...(guardrail?.pageId && { pageId: String(guardrail.pageId) }) },
+    input: { issueKey: issue.key, projectKey: issue.projectKey, allowedPages, ...(guardrail?.pageId && { pageId: String(guardrail.pageId) }) },
     startedBy: context.accountId,
   });
   await kvs.set(runKey(issueId), runId);
@@ -240,9 +246,7 @@ export async function liveEvals(req) {
   const s = Number.isInteger(n) ? scenarios[n] : undefined;
   if (!token || req.headers?.['x-eval-token']?.[0] !== token || !s) return { outputKey: 'end' };
   const { name, pass, failures, recording, run } = await runScenario(agentConfig, s, { chat, capKvs: kvs });
-  // `attempted` is this app's own check (ADR 0008): the model asked for the tool, even if it failed.
-  const tried = recording.flatMap((r) => (r.choices?.[0]?.message?.tool_calls ?? []).map((c) => c.function.name));
-  const missing = (s.expect.attempted ?? []).filter((t) => !tried.includes(t)).map((t) => `${t} was not tried`);
+  const missing = extraFailures(s.expect, run, recording); // this app's own checks (ADR 0008)
   const ok = pass && missing.length === 0;
   console.log(JSON.stringify({ eval: name, pass: ok, failures: [...failures, ...missing], modelCalls: run.modelCalls, costUsd: run.costUsd }));
   try {

@@ -4,6 +4,7 @@
 // Every Jira and Confluence call goes through ctx.asApp(), as the contract says for now.
 import { route } from '@forge/api';
 import { jira, confluence, readProjectGuardrails } from '../atlassian.js';
+import { pageAllowed } from './allowlist.js';
 import { storageToText, adfToText, issueText, norm } from '../lib/text.js';
 
 const MAX_TEXT = 6000; // the runtime cuts results over 8 KB; leave room for the other fields
@@ -54,10 +55,14 @@ export const searchDecisions = {
   async run({ text, spaceKey, limit = 10 }, ctx) {
     const words = norm(text).replace(/["\\]/g, ' ');
     const cql = `type = page AND text ~ "${words}"${spaceKey ? ` AND space = "${spaceKey.replace(/["\\]/g, '')}"` : ''}`;
-    const res = await confluence(ctx.asApp(), route`/wiki/rest/api/search?cql=${cql}&limit=${limit}`);
+    const res = await confluence(ctx.asApp(), route`/wiki/rest/api/search?cql=${cql}&limit=${Math.min(limit * 3, 50)}`);
+    const found = (res.results ?? []).filter((r) => r.content?.id);
+    const allowed = found.filter((r) => pageAllowed(ctx, r.content.id));
     return {
-      results: (res.results ?? [])
-        .filter((r) => r.content?.id)
+      // Pages the person who started the run cannot open are left out, and counted (ADR 0009).
+      hiddenPages: found.length - allowed.length,
+      results: allowed
+        .slice(0, limit)
         .map((r) => ({
           cite: ctx.cite(String(r.content.id)),
           pageId: String(r.content.id),
@@ -76,6 +81,7 @@ export const getDecisionPage = {
   effect: 'read',
   schema: obj({ pageId: PAGE_ID }, ['pageId']),
   async run({ pageId }, ctx) {
+    if (!pageAllowed(ctx, pageId)) throw new Error(`Page ${pageId} is not available to this run.`);
     const client = ctx.asApp();
     const p = await confluence(client, route`/wiki/api/v2/pages/${pageId}?body-format=storage`);
     const labels = ((await confluence(client, route`/wiki/api/v2/pages/${pageId}/labels?limit=250`)).results ?? []).map((l) => l.name);
@@ -100,7 +106,9 @@ export const listGuardrails = {
   effect: 'read',
   schema: obj({ projectKey: { type: 'string', description: 'Jira project key, e.g. DDGD' } }, ['projectKey']),
   async run({ projectKey }, ctx) {
-    const active = (await readProjectGuardrails(ctx.asApp(), projectKey)).filter((g) => g.status === 'active');
+    // A run reads only its own project, and only guardrails whose page its starter can open.
+    if (ctx.input?.projectKey && projectKey !== ctx.input.projectKey) throw new Error(`This run may only read project ${ctx.input.projectKey}.`);
+    const active = (await readProjectGuardrails(ctx.asApp(), projectKey)).filter((g) => g.status === 'active' && pageAllowed(ctx, g.pageId));
     return {
       total: active.length,
       // ponytail: first 12, trimmed, to stay under the runtime's 8 KB result cut. Add paging if projects grow past that.
@@ -126,6 +134,7 @@ export const getWorkItem = {
   effect: 'read',
   schema: obj({ key: KEY }, ['key']),
   async run({ key }, ctx) {
+    if (ctx.input?.issueKey && key !== ctx.input.issueKey) throw new Error(`This run may only read ${ctx.input.issueKey}.`);
     const client = ctx.asApp();
     const i = await jira(client, route`/rest/api/3/issue/${key}?fields=summary,description,status,assignee,project,components,labels`);
     const f = i.fields;
@@ -279,3 +288,24 @@ export const notifyDecisionOwner = {
   },
 };
 
+
+// ---------- verdict ----------
+
+export const recordVerdict = {
+  name: 'record_verdict',
+  description:
+    'Record your verdict for the work item once, after you have checked it and before your final answer: conflict, no_conflict, or could_not_check when a page or work item you needed could not be read. Changes nothing.',
+  effect: 'read',
+  schema: obj(
+    {
+      verdict: { type: 'string', enum: ['conflict', 'no_conflict', 'could_not_check'] },
+      decisionPageId: { type: 'string', description: 'For a conflict: the decision page it conflicts with' },
+      reason: { type: 'string', description: 'One sentence' },
+    },
+    ['verdict', 'reason'],
+  ),
+  async run({ verdict, decisionPageId, reason }) {
+    if (!['conflict', 'no_conflict', 'could_not_check'].includes(verdict)) throw new Error(`Unknown verdict: ${verdict}`);
+    return { verdict, decisionPageId: decisionPageId ?? null, reason: trim(String(reason ?? ''), 300) };
+  },
+};

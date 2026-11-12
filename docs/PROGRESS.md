@@ -20,6 +20,8 @@ Newest first. History before 12 Nov is in the hub's `docs/PROGRESS.md`.
 - #21: one live eval run of the 10 scenarios: 5 of 10 passed, 37 model calls, about $0.48 (Sonnet). The daily cap was 80 for the run and is back to 50.
   - Agent gaps: it skipped `search_decisions` when a guardrail already matched, so it missed a superseded decision (scenarios 2 and 5).
   - Wording: three answers were right in substance but missed the exact phrase the scenario looks for (scenarios 6, 8 and 9). To be checked against the saved recordings in KVS `evals:last:<n>`.
+- Agent reads stay app-only, and a page allowlist closes the read gap (ADR 0009). It is built when the run starts, with the person's own session. Pages the person can't open never reach the agent.
+- #21 eval gaps: the prompt always runs `search_decisions`, and the check scenarios now require it. The agent reports its verdict with a new `record_verdict` tool (`conflict`, `no_conflict`, `could_not_check`), and the scenarios check that value, not the answer's wording (`src/agent/evals/checks.js`).
 
 **Next**
 - Wire the #18 tools to the shared agent runtime (this repo's #19), once runtime v1 is in `vendor/agent`.
