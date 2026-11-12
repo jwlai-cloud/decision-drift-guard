@@ -8,6 +8,8 @@ Newest first. History before 12 Nov is in the hub's `docs/PROGRESS.md`.
 - Confirmed `forge deploy` works from this repo on its own, with the wrapper in `vendor/llm`.
 - #1: the Create guardrails modal now has a searchable project select (name and key). If the project list fails to load, the key text field comes back. Checked on the dev site: the select lists the site's projects and keeps the chosen one.
 
+- #18: eight Decision agent tools in `src/agent/tools.js`, in the shared runtime's tool contract shape, with tests against a fake client (ADR 0006). Not wired to anything yet: they wait for the runtime.
+
 **Next**
 - #2: check the fallback paths on Forge (model down, daily cap).
 - #3: check the "I changed the work: check again" button on the site.
