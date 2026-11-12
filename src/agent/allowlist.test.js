@@ -52,3 +52,24 @@ test('a run reads only its own work item, project and allowed guardrails', async
   await assert.rejects(listGuardrails.run({ projectKey: 'HR' }, ctx), /only read project DDGD/);
   assert.deepEqual((await listGuardrails.run({ projectKey: 'DDGD' }, ctx)).guardrails.map((g) => g.id), ['g1']);
 });
+
+// The runtime doesn't enforce JSON-schema `pattern` yet (hub #26), and Forge's `route` does not
+// encode path segments. So every scope check is an exact match in code. Crafted values must fail.
+test('crafted out-of-scope arguments are refused', async () => {
+  const tools = await import('./tools.js');
+  const calls = [];
+  const client = { requestJira: async (r) => (calls.push(r.value), { ok: true, status: 200, text: async () => '{}' }), requestConfluence: async (r) => (calls.push(r.value), { ok: true, status: 200, text: async () => '{}' }) };
+  const ctx = { input: { issueKey: 'DDGD-3', projectKey: 'DDGD', pageId: '7', allowedPages: ['7'] }, cite: (id) => `c1:${id}`, idempotencyKey: 'r1:c1', asApp: () => client, log() {} };
+  const draft = { issueKey: 'DDGD-3', title: 't', context: 'c', need: 'n', options: 'o', consequences: 'c' };
+  for (const pageId of ['7/../99', '7?x=1', '07', ' 7', '99']) {
+    await assert.rejects(tools.getDecisionPage.run({ pageId }, ctx), /not available/, pageId);
+    await assert.rejects(tools.createDecisionDraft.run({ ...draft, pageId }, ctx), /only use decision page 7/, pageId);
+  }
+  for (const key of ['DDGD-3/../HR-1', 'DDGD-3 ', 'ddgd-3', 'HR-1']) {
+    await assert.rejects(tools.getWorkItem.run({ key }, ctx), /only read DDGD-3/, key);
+    await assert.rejects(tools.addComment.run({ key, text: 'x' }, ctx), /only change DDGD-3/, key);
+    await assert.rejects(tools.assignWorkItem.run({ key, accountId: 'a' }, ctx), /only change DDGD-3/, key);
+  }
+  await assert.rejects(tools.listGuardrails.run({ projectKey: 'DDGD/../HR' }, ctx), /only read project DDGD/);
+  assert.deepEqual(calls, []); // nothing reached Jira or Confluence
+});
