@@ -29,7 +29,7 @@ function fakeCtx(routes) {
     return { ok: true, status: 200, text: async () => (out === undefined ? '' : JSON.stringify(out)) };
   };
   const client = { requestJira: handle, requestConfluence: handle };
-  return { calls, ctx: { runId: 'r1', callId: 'c1', input: {}, idempotencyKey: 'r1:c1', cite: (id) => `c1:${id}`, asApp: () => client, log() {} } };
+  return { calls, ctx: { runId: 'r1', callId: 'c1', input: {}, idempotencyKey: 'r1:c1', cite: (id) => `c1:${id}`, asApp: () => client, asUser: () => client, log() {} } };
 }
 
 test('every tool meets the runtime contract', () => {

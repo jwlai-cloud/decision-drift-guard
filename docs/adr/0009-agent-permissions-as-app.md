@@ -1,6 +1,6 @@
 # 0009: The Decision agent acts as the app; people's rights are checked in the resolvers
 
-Date: 2026-11-12. Status: accepted.
+Date: 2026-11-12. Status: partly superseded by ADR 0010 (tools act as the user again). The resolver checks below stay.
 
 ## Context
 

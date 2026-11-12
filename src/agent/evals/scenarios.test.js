@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { agentConfig } from '../config.js';
 import { scenarios } from './scenarios.js';
+import { extraFailures } from './checks.js';
 
 // The shared runtime is not in vendor/agent yet. Until it is, the replay test is skipped
 // and only the scenario shapes are checked. Any other import error is a real failure.
@@ -34,10 +35,19 @@ test('there are 10 scenarios, each with expectations and a recording', () => {
 test('golden scenarios pass in replay', { skip: !evals && 'the shared runtime is not in vendor/agent yet' }, async () => {
   const { results, rate } = await evals.runEvals(agentConfig, scenarios);
   assert.deepEqual(results.filter((r) => !r.pass).map((r) => `${r.name}: ${r.failures.join('; ')}`), []);
-  // `attempted`: the model asked for the tool, whether or not the call worked.
-  results.forEach((r, i) => {
-    const tried = r.recording.flatMap((reply) => (reply.choices[0].message.tool_calls ?? []).map((c) => c.function.name));
-    for (const name of scenarios[i].expect.attempted ?? []) assert.ok(tried.includes(name), `${r.name}: ${name} was not tried`);
-  });
+  // This app's own checks (attempted, answerAny, answerExcludes).
+  results.forEach((r, i) => assert.deepEqual(extraFailures(scenarios[i].expect, r.run, r.recording), [], r.name));
   assert.equal(rate, 1);
+});
+
+test('extraFailures: a "no conflict" answer fails a conflict scenario, and the reverse', () => {
+  const run = (summary) => ({ answer: { summary, claims: [] } });
+  const conflict = scenarios[0].expect;
+  assert.deepEqual(extraFailures(conflict, run('DDGD-3 conflicts with ADR-012.'), []), []);
+  assert.notDeepEqual(extraFailures(conflict, run('No conflict: DDGD-3 is fine.'), []), []);
+  const clear = scenarios[3].expect;
+  assert.deepEqual(extraFailures(clear, run('No conflict. The team ruled removing MongoDB is fine.'), []), []);
+  assert.notDeepEqual(extraFailures(clear, run('DDGD-6 violates the guardrail.'), []), []);
+  const unread = scenarios[9].expect;
+  assert.notDeepEqual(extraFailures(unread, run('No conflict found.'), []), []);
 });
