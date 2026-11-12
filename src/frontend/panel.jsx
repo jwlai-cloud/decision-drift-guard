@@ -52,7 +52,10 @@ const App = () => {
       )}
 
       {check?.status === 'clear' && (
-        <SectionMessage appearance="success" title="No conflict with team decisions">
+        <SectionMessage
+          appearance={check.source === 'fallback' ? 'warning' : 'success'}
+          title={check.source === 'fallback' ? 'Not checked yet' : 'No conflict with team decisions'}
+        >
           <Text>{check.note}</Text>
         </SectionMessage>
       )}
