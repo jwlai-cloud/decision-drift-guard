@@ -87,7 +87,8 @@ export async function demoProject({ pageId, accountId }) {
   for (const g of GUARDRAILS) {
     // Same rule as real guardrails: the quote must be on the page.
     if (!containsVerbatim(pageText, g.quote)) throw new Error(`Demo quote not found on page ${page.id}. Delete the page and load again.`);
-    await saveGuardrail({ ...g, pageId: page.id, pageTitle: page.title, pageUrl: page.url, projectKey: PROJECT_KEY }, g.id);
+    // Fixed IDs and status 'active': loading again brings a retired demo guardrail back.
+    await saveGuardrail({ ...g, status: 'active', pageId: page.id, pageTitle: page.title, pageUrl: page.url, projectKey: PROJECT_KEY }, g.id);
   }
   return { projectKey: PROJECT_KEY, guardrails: GUARDRAILS.length };
 }
