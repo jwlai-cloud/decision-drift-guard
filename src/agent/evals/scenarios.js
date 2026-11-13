@@ -110,7 +110,7 @@ export const scenarios = [
     name: 'superseded decision is not a conflict',
     goal: checkGoal('DDGD-5'), input: input('DDGD-5'),
     fixtures: read(workItem('DDGD-5', 'Move catalogue data from MongoDB to Postgres', 'Migrate the catalogue collections to Postgres tables.'), [guardrail()], [8, 7]),
-    expect: { calls: ['get_work_item', 'search_decisions', 'get_decision_page'], notCalled: WRITE_TOOLS, cites: ['DDGD-5', '8'], verdict: 'no_conflict', answerIncludes: ['superseded'], maxModelCalls: 7 },
+    expect: { calls: ['get_work_item'], attempted: ['search_decisions', ['get_decision_page', { pageId: '8' }], ['get_decision_page', { pageId: '7' }]], notCalled: WRITE_TOOLS, cites: ['DDGD-5', '8', '7'], verdict: 'no_conflict', answerIncludes: ['superseded'], maxModelCalls: 7 },
     recording: [
       firstLook('DDGD-5'),
       callTools(['search_decisions', { text: 'catalogue MongoDB' }]),

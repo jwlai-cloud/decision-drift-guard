@@ -17,7 +17,7 @@ test('there are 10 scenarios, each with expectations and a recording', () => {
   const toolNames = agentConfig.tools.map((t) => t.name);
   for (const s of scenarios) {
     assert.ok(s.goal && s.recording.length >= 2, s.name);
-    for (const name of [...Object.keys(s.fixtures), ...(s.expect.calls ?? []), ...(s.expect.notCalled ?? []), ...(s.expect.attempted ?? []), ...Object.keys(s.decisions ?? {})]) {
+    for (const name of [...Object.keys(s.fixtures), ...(s.expect.calls ?? []), ...(s.expect.notCalled ?? []), ...(s.expect.attempted ?? []).map((a) => (Array.isArray(a) ? a[0] : a)), ...Object.keys(s.decisions ?? {})]) {
       assert.ok(toolNames.includes(name), `${s.name}: unknown tool ${name}`);
     }
     // Every recorded tool call uses a real tool and gives the arguments its schema requires.
@@ -53,4 +53,13 @@ test('extraFailures: the verdict comes from record_verdict, not from wording', (
   const asString = [searched, { choices: [{ message: { tool_calls: [{ function: { name: 'record_verdict', arguments: '{"verdict":"conflict","reason":"r"}' } }] } }] }];
   assert.deepEqual(extraFailures(byName('clear conflict'), run, asString), []); // live models may send a JSON string
   assert.notDeepEqual(extraFailures(byName('clear conflict'), run, said('conflict').slice(1)), []); // no search: fails
+});
+
+test('the superseded scenario needs both decision pages opened, not just a search excerpt', () => {
+  const expect = scenarios.find((s) => s.name.startsWith('superseded')).expect;
+  const call = (name, args) => ({ choices: [{ message: { tool_calls: [{ function: { name, arguments: args } }] } }] });
+  const run = { answer: { summary: 'No conflict, ADR-007 was superseded.', claims: [] } };
+  const base = [call('search_decisions', { text: 'x' }), call('record_verdict', { verdict: 'no_conflict', reason: 'r' })];
+  assert.notDeepEqual(extraFailures(expect, run, [...base, call('get_decision_page', { pageId: '7' })]), []); // page 8 never opened
+  assert.deepEqual(extraFailures(expect, run, [call('get_decision_page', { pageId: '8' }), call('get_decision_page', { pageId: '7' }), ...base]), []); // any order
 });
