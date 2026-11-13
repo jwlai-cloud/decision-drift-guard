@@ -41,7 +41,8 @@ test('golden scenarios pass in replay', { skip: !evals && 'the shared runtime is
 });
 
 test('extraFailures: the verdict comes from record_verdict, not from wording', () => {
-  const said = (v) => [{ choices: [{ message: { tool_calls: [{ function: { name: 'record_verdict', arguments: { verdict: v } } }] } }] }];
+  const searched = { choices: [{ message: { tool_calls: [{ function: { name: 'search_decisions', arguments: { text: 'x' } } }] } }] };
+  const said = (v) => [searched, { choices: [{ message: { tool_calls: [{ function: { name: 'record_verdict', arguments: { verdict: v } } }] } }] }];
   const byName = (n) => scenarios.find((s) => s.name.startsWith(n)).expect;
   const run = { answer: { summary: 'No conflict, honestly.', claims: [] } }; // wording is ignored
   assert.deepEqual(extraFailures(byName('clear conflict'), run, said('conflict')), []);
@@ -49,6 +50,7 @@ test('extraFailures: the verdict comes from record_verdict, not from wording', (
   assert.notDeepEqual(extraFailures(byName('clear conflict'), run, []), []); // no verdict
   assert.notDeepEqual(extraFailures(byName('a decision page that cannot be read'), run, said('no_conflict')), []);
   assert.notDeepEqual(extraFailures(byName('clear conflict'), run, [...said('conflict'), ...said('no_conflict')]), []); // changing verdicts
-  const asString = [{ choices: [{ message: { tool_calls: [{ function: { name: 'record_verdict', arguments: '{"verdict":"conflict","reason":"r"}' } }] } }] }];
+  const asString = [searched, { choices: [{ message: { tool_calls: [{ function: { name: 'record_verdict', arguments: '{"verdict":"conflict","reason":"r"}' } }] } }] }];
   assert.deepEqual(extraFailures(byName('clear conflict'), run, asString), []); // live models may send a JSON string
+  assert.notDeepEqual(extraFailures(byName('clear conflict'), run, said('conflict').slice(1)), []); // no search: fails
 });

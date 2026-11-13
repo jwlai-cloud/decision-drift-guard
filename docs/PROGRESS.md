@@ -23,6 +23,15 @@ Newest first. History before 12 Nov is in the hub's `docs/PROGRESS.md`.
 - Agent reads stay app-only, and a page allowlist closes the read gap (ADR 0009). It is built when the run starts, with the person's own session. Pages the person can't open never reach the agent.
 - #21 eval gaps: the prompt always runs `search_decisions`, and the check scenarios now require it. The agent reports its verdict with a new `record_verdict` tool (`conflict`, `no_conflict`, `could_not_check`), and the scenarios check that value, not the answer's wording (`src/agent/evals/checks.js`).
 
+## 2026-11-13
+
+**Done**
+- Confirm run on 4.18.0 (runtime hub 34b59ff), DDGD-1: done. It searched decision pages, recorded verdict "conflict", and gave 4 cited findings for about $0.07.
+- #21 live eval, score of record: **1/10 measured**.
+  - 7 scenarios were not run: the site hit Forge's Sonnet limit of 500,000 tokens per minute, because the script ran scenarios back to back.
+  - Of the 3 that ran: superseded detection passed. The two clear-conflict scenarios failed only because the test expected `search_decisions` before `get_decision_page`; the verdicts and citations were right. About $0.20, 13 model calls. The cap was 80 for the run and is back to 50.
+- The search check is now order-free (`attempted: ['search_decisions']`), as the prompt promises: always search, in any order. The live-eval steps are in the README.
+
 **Next**
 - Wire the #18 tools to the shared agent runtime (this repo's #19), once runtime v1 is in `vendor/agent`.
 - Fix the two agent gaps from the live eval (always search decision pages; looser verdict wording), then one more live run if the coordinator approves.
