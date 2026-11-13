@@ -30,6 +30,8 @@ Newest first. History before 12 Nov is in the hub's `docs/PROGRESS.md`.
 - #21 live eval, score of record: **1/10 measured**.
   - 7 scenarios were not run: the site hit Forge's Sonnet limit of 500,000 tokens per minute, because the script ran scenarios back to back.
   - Of the 3 that ran: superseded detection passed. The two clear-conflict scenarios failed only because the test expected `search_decisions` before `get_decision_page`; the verdicts and citations were right. About $0.20, 13 model calls. The cap was 80 for the run and is back to 50.
+- #21 live eval, second run (4.21.0, 20 s apart). **Score of record: 7/10 measured**, 2 not run (the app's daily cap of 80 was reached, counting the earlier run). 7 of the 8 that ran passed, for 35 model calls and about $0.56.
+  - The one fail, the superseded decision: the verdict and citations were right, but the scenario still had the ordered search check, and the agent judged the old decision from a search excerpt without opening it. Fixed: the prompt now says to open both the old and the superseding page, and the scenario requires both pages opened, in any order.
 - The search check is now order-free (`attempted: ['search_decisions']`), as the prompt promises: always search, in any order. The live-eval steps are in the README.
 
 **Next**
