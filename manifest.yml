@@ -133,6 +133,8 @@ app:
             type: any
           createdAt:
             type: string
+          needsReview:
+            type: boolean
         indexes:
           - projectKey
           - pageId
