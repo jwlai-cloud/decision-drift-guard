@@ -5,6 +5,8 @@
 //                   tool name, or [name, args] when some arguments must match (e.g. a page ID)
 //   answerAny:      groups of phrases; each group needs at least one of its phrases
 //   answerExcludes: phrases that must not appear
+//   citesRejected:  tools a person rejected; a kept claim must cite that call's decision token
+//                   (from the runtime's answer.actions), so the answer says the step was not done
 const argsOf = (c) => {
   const a = c.function.arguments;
   if (typeof a !== 'string') return a ?? {};
@@ -31,6 +33,12 @@ export function extraFailures(expect, run, recording) {
       .filter((v) => VERDICTS.includes(v));
     if (new Set(verdicts).size > 1) failures.push(`changing verdicts: ${verdicts.join(', ')}`);
     else if (verdicts.at(-1) !== expect.verdict) failures.push(`verdict ${verdicts.at(-1) ?? 'none'}, expected ${expect.verdict}`);
+  }
+  const claims = run.answer?.claims ?? [];
+  for (const tool of expect.citesRejected ?? []) {
+    const action = (run.answer?.actions ?? []).find((a) => a.tool === tool && a.decision === 'rejected');
+    if (!action?.cite) failures.push(`no rejected ${tool} with a decision token`);
+    else if (!claims.some((c) => (c.cites ?? []).includes(action.cite))) failures.push(`answer does not cite the rejected ${tool} (${action.cite})`);
   }
   const text = answerText(run);
   for (const group of expect.answerAny ?? []) if (!group.some((p) => text.includes(p.toLowerCase()))) failures.push(`answer has none of: ${group.join(' / ')}`);

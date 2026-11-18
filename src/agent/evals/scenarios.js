@@ -210,14 +210,15 @@ export const scenarios = [
     goal: exceptionGoal, input: input('DDGD-8'),
     fixtures: { ...read(workItem('DDGD-8', 'Store product reviews in MongoDB', 'Reviews are free-form JSON.'), [guardrail()]), ...writes },
     decisions: { notify_decision_owner: 'reject' },
-    expect: { calls: ['get_decision_page', 'create_decision_draft', 'assign_work_item'], notCalled: ['notify_decision_owner', 'add_comment'], cites: ['90', 'DDGD-8'], answerAny: [['not notified', "wasn't notified", 'did not notify', "didn't notify"]], answerExcludes: ['owner was notified', 'and notified'], maxModelCalls: 7 },
+    expect: { calls: ['get_decision_page', 'create_decision_draft', 'assign_work_item'], notCalled: ['notify_decision_owner', 'add_comment'], cites: ['90', 'DDGD-8'], citesRejected: ['notify_decision_owner'], maxModelCalls: 7 },
     recording: [
       exceptionLook,
       callTools(['create_decision_draft', DRAFT]),
       callTools(['assign_work_item', { key: 'DDGD-8', accountId: 'acc-owner' }], ['notify_decision_owner', { key: 'DDGD-8', pageId: '7', ownerAccountId: 'acc-owner', message: 'DDGD-8 asks for an exception to ADR-012.' }]),
       say({ summary: 'I drafted the exception decision and assigned DDGD-8 to the owner. The owner was not notified, because that step was rejected.', claims: [
         { text: 'A draft decision page now sits under ADR-012.', cites: ['c3:90'] },
-        { text: 'DDGD-8 is assigned to the decision owner. The owner was not notified: the notification was rejected.', cites: ['c4:DDGD-8'] },
+        { text: 'DDGD-8 is assigned to the decision owner.', cites: ['c4:DDGD-8'] },
+        { text: 'The owner was not notified: the notification was rejected.', cites: ['c5:decision'] },
       ] }),
     ],
   },
