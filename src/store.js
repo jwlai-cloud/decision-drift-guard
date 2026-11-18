@@ -103,8 +103,9 @@ async function queryBy(index, value) {
     out.push(...res.results.map(withId));
     cursor = res.nextCursor;
     if (!cursor) break;
+    if (page === 9) truncated = true;
   }
-  return out;
+  return { checks: out, truncated };
 }
 
 export async function guardrailsForPage(pageId) {
@@ -119,6 +120,7 @@ export const getCheck = (issueId) => kvs.get(`check:${issueId}`);
 export async function allChecks() {
   const out = [];
   let cursor;
+  let truncated = false;
   for (let page = 0; page < 10; page++) {
     let q = kvs.query().where('key', WhereConditions.beginsWith('check:')).limit(100);
     if (cursor) q = q.cursor(cursor);

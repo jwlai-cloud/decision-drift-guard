@@ -217,7 +217,17 @@ resolver.define('reviewDecide', ({ payload, context }) => reviewDecide(payload, 
 resolver.define('projectOverview', async ({ context }) => {
   const projectKey = context.extension?.project?.key;
   if (!projectKey) throw new Error('No project in context.');
-  return projectOverview(projectKey, await guardrailsForProject(projectKey), await allChecks());
+  const { checks, truncated } = await allChecks();
+  const keys = [...new Set(checks.filter((c) => c?.projectKey === projectKey && c.issueKey).map((c) => c.issueKey))];
+  // Ask Jira, as the viewer, which of these work items they can see, and which are done.
+  // ponytail: first 100 flagged work items per project. Page the search if a project has more.
+  const visible = new Map();
+  if (keys.length) {
+    const jql = `key in (${keys.slice(0, 100).join(',')})`;
+    const res = await jira(asUser(), route`/rest/api/3/search/jql?jql=${jql}&maxResults=100&fields=status`);
+    for (const i of res.issues ?? []) visible.set(i.key, { done: i.fields?.status?.statusCategory?.key === 'done' });
+  }
+  return { ...projectOverview(projectKey, await guardrailsForProject(projectKey), checks, visible, { truncated: truncated || keys.length > 100 }), siteUrl: context.siteUrl ?? '' };
 });
 
 // ---------- Demo data ----------

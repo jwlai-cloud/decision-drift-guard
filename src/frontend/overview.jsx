@@ -30,6 +30,12 @@ const App = () => {
   return (
     <Stack space="space.300">
       <Heading as="h2">Decision Drift Guard: {o.projectKey}</Heading>
+      {o.truncated && (
+        <SectionMessage appearance="warning" title="Partial list">
+          <Text>This project has more flagged work items than the overview reads at once. Some may be missing.</Text>
+        </SectionMessage>
+      )}
+      <Text>Only work items you can see are listed.</Text>
 
       <Section title="Guardrails" count={o.guardrails.length} empty="No guardrails yet. Create them from a decision page in Confluence (••• > Create guardrails).">
         {o.guardrails.map((g) => (
@@ -39,7 +45,7 @@ const App = () => {
             <Text>{g.text}</Text>
             {g.pageUrl && (
               <Link href={g.pageUrl} openNewTab>
-                {g.pageTitle || 'Decision page'}
+                Decision page
               </Link>
             )}
             {g.rulings > 0 && <Text><Em>{g.rulings} "not a conflict" ruling{g.rulings === 1 ? '' : 's'}</Em></Text>}
@@ -50,9 +56,9 @@ const App = () => {
       <Section title="Open flags" count={o.openFlags.length} empty="No work item conflicts with a guardrail right now.">
         {o.openFlags.map((f) => (
           <Stack key={f.issueKey} space="space.025">
-            <Inline space="space.100" alignBlock="center">
+            <Inline space="space.100" alignBlock="center" shouldWrap>
               <Lozenge appearance="moved">Conflict</Lozenge>
-              <Link href={`/browse/${f.issueKey}`}>{f.issueKey}</Link>
+              <Link href={`${o.siteUrl}/browse/${f.issueKey}`}>{f.issueKey}</Link>
               <Text>{f.guardrail}</Text>
             </Inline>
             <Text><Em>{f.reason}</Em></Text>
@@ -64,10 +70,14 @@ const App = () => {
         {o.exceptions.map((e) => (
           <Inline key={e.issueKey} space="space.100" alignBlock="center" shouldWrap>
             <Lozenge appearance="new">Draft</Lozenge>
-            <Link href={`/browse/${e.issueKey}`}>{e.issueKey}</Link>
-            <Link href={e.url} openNewTab>
-              {e.title}
-            </Link>
+            <Link href={`${o.siteUrl}/browse/${e.issueKey}`}>{e.issueKey}</Link>
+            {e.url ? (
+              <Link href={e.url} openNewTab>
+                Draft decision page
+              </Link>
+            ) : (
+              <Text>Draft decision page</Text>
+            )}
           </Inline>
         ))}
       </Section>
@@ -75,7 +85,7 @@ const App = () => {
       <Section title="Marked as not a conflict" count={o.notAConflict.length} empty="None.">
         {o.notAConflict.map((d) => (
           <Inline key={d.issueKey} space="space.100" alignBlock="center" shouldWrap>
-            <Link href={`/browse/${d.issueKey}`}>{d.issueKey}</Link>
+            <Link href={`${o.siteUrl}/browse/${d.issueKey}`}>{d.issueKey}</Link>
             <Text>{d.guardrail}:</Text>
             <Text><Em>{d.reason}</Em></Text>
           </Inline>
