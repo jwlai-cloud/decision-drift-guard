@@ -15,7 +15,8 @@ const argsOf = (c) => {
 
 const NEGATION = /\b(not|no|never|rejected|declined|skipped|stopped)\b|n't\b/i;
 
-const answerText = (run) => [run.answer?.summary, ...(run.answer?.claims ?? []).map((c) => c.text)].join(' ').toLowerCase();
+// Like the runtime: claims about a failed read are not evidence, so their text doesn't count here.
+const answerText = (run) => [run.answer?.summary, ...(run.answer?.claims ?? []).filter((c) => !c.failed).map((c) => c.text)].join(' ').toLowerCase();
 
 export function extraFailures(expect, run, recording) {
   const failures = [];
