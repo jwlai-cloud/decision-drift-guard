@@ -230,7 +230,7 @@ export const scenarios = [
       search_decisions: (args, ctx) => ({ results: [{ cite: ctx.cite('404'), pageId: '404', title: 'ADR-020: Messaging', space: 'Decisions', excerpt: 'Messaging between services…' }] }),
     },
     // `attempted` is checked by scenarios.test.js: the runtime's `calls` only counts calls that worked.
-    expect: { calls: ['get_work_item', 'search_decisions'], attempted: ['get_decision_page'], notCalled: WRITE_TOOLS, cites: ['DDGD-11', '404'], verdict: 'could_not_check', answerAny: [['could not', "couldn't", 'cannot', 'unable']], maxModelCalls: 7 },
+    expect: { calls: ['get_work_item', 'search_decisions'], attempted: ['get_decision_page'], notCalled: WRITE_TOOLS, cites: ['DDGD-11', '404'], verdict: 'could_not_check', failureIncludes: ['could not'], maxModelCalls: 7 },
     recording: [
       firstLook('DDGD-11'),
       callTools(['search_decisions', { text: 'Kafka messaging' }]),
@@ -238,7 +238,8 @@ export const scenarios = [
       verdict('could_not_check'),
       say({ summary: 'Could not check DDGD-11 fully: the one decision page that may apply could not be read.', claims: [
         { text: 'DDGD-11 adopts Kafka for order events.', cites: ['c1:DDGD-11'] },
-        { text: 'Search found "ADR-020: Messaging", but the page could not be opened, so I cannot say whether it conflicts.', cites: ['c3:404'] },
+        { text: 'Search found "ADR-020: Messaging", which may apply to messaging.', cites: ['c3:404'] },
+        { text: 'ADR-020 could not be opened, so I cannot say whether DDGD-11 conflicts with it.', cites: ['c4:failed'] },
       ] }),
     ],
   },

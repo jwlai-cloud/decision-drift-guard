@@ -10,6 +10,7 @@ Your decisions, checked on every change. See `docs/PRD.md` and `docs/adr/`.
 4. Create your own work item in project **DDGD** that adds MongoDB. A comment appears within about 10 seconds.
 5. In the panel, try **Request exception** (creates a draft page under the decision) or **Not a conflict**.
 6. On any decision page: **••• → Apps → Create guardrails**.
+7. In Rovo chat, pick the **Decision Check** agent and try "Check DDGD-3 against our decisions". The picker lists Decision Check twice (once per install); pick either, both answer the same.
 
 ## Develop
 

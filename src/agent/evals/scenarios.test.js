@@ -108,3 +108,15 @@ test('the rejected-notification scenario needs the rejection and the draft cited
   const noDraft = await failuresOf(withClaims([{ text: 'Assigned.', cites: ['c4:DDGD-8'] }, { text: 'Not notified: rejected.', cites: ['c5:decision'] }]));
   assert.ok(noDraft.some((f) => /cite 90/.test(f)), noDraft.join('; '));
 });
+
+test('an unreadable page must be reported in a claim citing its failure token', async () => {
+  const { runEvals } = await import('@codegeist/agent/evals.js');
+  const s = scenarios.find((x) => x.name.startsWith('a decision page that cannot be read'));
+  const recording = structuredClone(s.recording);
+  const last = recording.at(-1);
+  const answer = JSON.parse(last.choices[0].message.content);
+  answer.claims = answer.claims.map((c) => (c.cites.includes('c4:failed') ? { ...c, cites: ['c3:404'] } : c)); // cites the search hit instead
+  last.choices[0].message.content = JSON.stringify(answer);
+  const [r] = (await runEvals(agentConfig, [{ ...s, recording }])).results;
+  assert.ok(r.failures.some((f) => /no failure claim/.test(f)), r.failures.join('; '));
+});

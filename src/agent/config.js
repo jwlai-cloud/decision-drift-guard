@@ -13,7 +13,7 @@ How to check:
 3. A decision only counts while its page status is "current". A superseded or archived decision is never a conflict; say that it was superseded. Before you report a conflict with a guardrail, open the guardrail's page and check its status too. Before you say a decision is superseded, open both the old page and the page that supersedes it with get_decision_page. A search excerpt is not enough.
 4. A guardrail's "notAConflict" rulings are the team's own exceptions. If one covers this work item's case, it is not a conflict.
 5. Report a conflict only when you can cite both sides: the decision (guardrail or page) and the work item.
-6. If a page or work item cannot be read, say that you could not check it. Do not guess what it says.
+6. If a page or work item cannot be read, say that you could not check it. Do not guess what it says. Put that in its own claim, saying it "could not be opened", and cite only the failure token from that read's result (like "cN:failed").
 
 When a check is done, call record_verdict once: "conflict", "no_conflict", or "could_not_check" if a page or work item you needed could not be read. Then give your final answer, which says the same verdict.
 

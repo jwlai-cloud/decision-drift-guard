@@ -1,6 +1,6 @@
 # 0012: Rovo "Decision Check" agent and "check against decisions" skill
 
-Date: 2026-11-19. Status: accepted. The duplicate listing below is accepted for now; see Options.
+Date: 2026-11-19. Status: accepted. The duplicate listing is kept (coordinator decision, 19 Nov).
 
 ## Context
 
@@ -23,10 +23,8 @@ Checked on the dev site (5.15.0): the Rovo agent picker lists **Decision Check t
 
 - **The usual fix:** `app.compatibility` (one shared installation, Provenance ADR 0007). Provenance ADR 0007 says the Forge app-compatibility docs require a Marketplace-listed app set up this way to be paid. Not re-checked here. DDG is the Marketplace entry, so we don't use it.
 - **Both copies should behave the same:** the actions call Jira and Confluence over REST from either install, so a judge should get the same answer whichever they pick. Not checked yet: it needs a Rovo chat in each.
-- **Options, for the coordinator:**
-  1. Accept, and tell judges "either Decision Check works" in the README and the demo. This is the current choice.
-  2. Use `app.compatibility` and give up a free listing. That needs a decision on the Marketplace bonus.
-  3. Keep only one product's install for judges. That isn't possible, because DDG needs both: the Confluence page actions and the Jira panel.
+- **Decision (coordinator, 19 Nov):** keep the duplicate. `app.compatibility` requires a paid listing for Marketplace apps, and DDG is our Marketplace entry.
+- **For judges:** the picker shows "Decision Check" twice. **Pick either one**: both run the same actions as the person chatting and give the same answer. The README and the demo say so.
 
 ## Consequences
 
