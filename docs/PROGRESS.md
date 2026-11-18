@@ -2,8 +2,7 @@
 
 Newest first. History before 12 Nov is in the hub's `docs/PROGRESS.md`.
 
-
-## 2026-11-19 (runtime fe4f472)
+## 2026-11-18 (runtime fe4f472)
 
 **Done**
 - Runtime synced to hub fe4f472 (hub PRs 45, 46 and 48).
@@ -11,7 +10,7 @@ Newest first. History before 12 Nov is in the hub's `docs/PROGRESS.md`.
 - Dropped this app's own cost-log wrapper: the shared handler logs one cost line per scenario now. A test checks there is exactly one.
 - ADR 0012: keep the duplicate Rovo listing (coordinator); judges can pick either "Decision Check".
 - Rovo chat check on the dev site (5.17.0), on both "Decision Check" copies, starter "Check DDGD-3 against our decisions": both answered "Conflicts with ADR-012", quoted DDGD-3 ("Add a MongoDB replica set…") and ADR-012 (ID 3637249, "All new services must use Postgres…"), with a link to the page. Rovo runs on the site's Rovo, not the app's Forge LLM.
-- Not used: `precheck`. The hub's eval runner keeps a tool's precheck when fixtures replace `run`, so a precheck that reads Jira or Confluence would refuse in replay and live evals. The owner rule stays in `run()`.
+- Not used: `precheck`. Tried on `notify_decision_owner`: the replay of both exception scenarios then failed (the notify call was refused). The eval runner swaps only `run` for the fixture, so a precheck that reads Confluence fails without a real client. The owner rule stays in `run()`.
 
 ## 2026-11-12
 
@@ -34,12 +33,12 @@ Newest first. History before 12 Nov is in the hub's `docs/PROGRESS.md`.
 - Agent reads stay app-only, and a page allowlist closes the read gap (ADR 0009). It is built when the run starts, with the person's own session. Pages the person can't open never reach the agent.
 - #21 eval gaps: the prompt always runs `search_decisions`, and the check scenarios now require it. The agent reports its verdict with a new `record_verdict` tool (`conflict`, `no_conflict`, `could_not_check`), and the scenarios check that value, not the answer's wording (`src/agent/evals/checks.js`).
 
-## 2026-11-19 (Rovo)
+## 2026-11-18 (Rovo)
 
 **Done**
 - #7, #19: a Rovo agent, "Decision Check", and a `rovo:skill`, "check-against-decisions", backed by four read-only actions that reuse the Decision agent's tools and act as the person chatting (ADR 0012). Deployed (5.15.0): the agent is in the Rovo picker, but listed twice (once per install, the same as Provenance). Accepted for now; the options are in ADR 0012. No Rovo chat run yet.
 
-## 2026-11-19
+## 2026-11-18 (structural checks)
 
 **Done**
 - #42: the prompt asks the agent to cite what its writes changed and the decision token of any step a person rejected. The rejected-notification scenario now checks this structurally: a kept claim must cite the draft (`90`) and the rejected `notify_decision_owner` call's decision token from the runtime's `answer.actions` (`citesRejected`). This replaces the "not notified" phrase check. A test shows an answer that says "not notified" without citing the rejection fails, and so does one that omits the draft. Replay only, no paid run.
