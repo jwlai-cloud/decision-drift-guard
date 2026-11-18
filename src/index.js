@@ -5,11 +5,8 @@ import { timelineRows } from '@codegeist/agent';
 import { agent } from './agent/index.js';
 import { agentGoal } from './agent/goals.js';
 import { chat } from '@forge/llm';
-import { liveEvalHandlers } from '@codegeist/agent/evals.js';
+import { liveEvals } from './agent/evals/live.js';
 import { Queue } from '@forge/events';
-import { agentConfig } from './agent/config.js';
-import { scenarios } from './agent/evals/scenarios.js';
-import { liveChecks } from './agent/evals/checks.js';
 import { buildAllowlist } from './agent/allowlist.js';
 import { guardrailsForProject } from './store.js';
 import { kvs, getCheck, setCheck, getJob, setJob, getGuardrail, saveGuardrail, retireGuardrail, guardrailsForPage, addDismissReason } from './store.js';
@@ -284,6 +281,6 @@ export async function runJob(event) {
 // A static web trigger queues one scenario; a consumer (300 s) runs it with this app's own checks
 // and stores the result under evals:status:<n>. Spends real model calls, so it needs EVAL_TOKEN.
 
-const evals = liveEvalHandlers({ agentConfig, scenarios, chat, kvs, queue: new Queue({ key: 'ddg-live-evals' }), checks: liveChecks });
-export const liveEvals = (req) => evals.trigger(req);
+const evals = liveEvals({ chat, kvs, queue: new Queue({ key: 'ddg-live-evals' }) }); // own checks and a cost log line per scenario
+export const liveEvalsTrigger = (req) => evals.trigger(req);
 export const liveEvalsRun = (event) => evals.consumer(event);
