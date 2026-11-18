@@ -64,6 +64,7 @@ const App = () => {
           ))}
         </SectionMessage>
       )}
+      {state?.run?.waitingForQueue && <Text>Waiting for the queue. The review starts within about 10 minutes.</Text>}
       {/* Forge returns {} for a null resolver result, so check for rows. */}
       {state?.run?.rows && (
         <AgentTimeline view={state.run} busy={busy} onApprove={(callId) => decide(callId, true)} onReject={(callId) => decide(callId, false)} />

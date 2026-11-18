@@ -57,10 +57,20 @@ modules:
       response:
         type: static
         outputs:
-          - { key: pass, statusCode: 200, contentType: application/json, body: '{"pass":true}' }
-          - { key: fail, statusCode: 200, contentType: application/json, body: '{"pass":false}' }
+          - { key: queued, statusCode: 200, contentType: application/json, body: '{"queued":true}' }
+          - { key: pending, statusCode: 200, contentType: application/json, body: '{"state":"pending"}' }
+          - { key: pass, statusCode: 200, contentType: application/json, body: '{"state":"pass"}' }
+          - { key: fail, statusCode: 200, contentType: application/json, body: '{"state":"fail"}' }
+          - { key: notrun, statusCode: 200, contentType: application/json, body: '{"state":"notrun"}' }
           - { key: end, statusCode: 404, contentType: application/json, body: '{"end":true}' }
+  scheduledTrigger:
+    - key: ddg-agent-sweep
+      function: agent-sweep
+      interval: fiveMinute
   consumer:
+    - key: ddg-live-evals-consumer
+      queue: ddg-live-evals
+      function: live-evals-run
     - key: ddg-job-consumer
       queue: ddg-jobs
       function: run-job
@@ -80,6 +90,11 @@ modules:
       timeoutSeconds: 300
     - key: live-evals
       handler: index.liveEvals
+    - key: live-evals-run
+      handler: index.liveEvalsRun
+      timeoutSeconds: 300
+    - key: agent-sweep
+      handler: index.agentSweep
     - key: agent-step
       handler: index.agentStep
       timeoutSeconds: 300
