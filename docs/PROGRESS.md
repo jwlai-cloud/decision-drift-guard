@@ -23,6 +23,19 @@ Newest first. History before 12 Nov is in the hub's `docs/PROGRESS.md`.
 - Agent reads stay app-only, and a page allowlist closes the read gap (ADR 0009). It is built when the run starts, with the person's own session. Pages the person can't open never reach the agent.
 - #21 eval gaps: the prompt always runs `search_decisions`, and the check scenarios now require it. The agent reports its verdict with a new `record_verdict` tool (`conflict`, `no_conflict`, `could_not_check`), and the scenarios check that value, not the answer's wording (`src/agent/evals/checks.js`).
 
+## 2026-11-18
+
+**Done**
+- #18 closed: the Decision agent tools have run on the shared runtime since PRs 23, 27, 28 and 31.
+- #5: guardrails are marked "needs review" when their decision page changes, and a review agent proposes keep, edit or retire for approval in the new "Review guardrails" page action (ADR 0011). Checked on the dev site (5.2.0), with the daily cap at 0, so no model calls:
+  - Rewording the MongoDB sentence on ADR-012 marked only that guardrail ("1 guardrail needs review").
+  - The review run started, then stopped at the cap.
+  - Restoring the sentence cleared the mark.
+- Replay scenarios cover edit, retire and a rejected proposal.
+
+**Next**
+- #6: project overview page.
+
 ## 2026-11-13
 
 **Done**
