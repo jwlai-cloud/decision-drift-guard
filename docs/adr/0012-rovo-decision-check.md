@@ -22,11 +22,11 @@ Issues #7 and #19: a Rovo agent and a reusable `rovo:skill` let people, and othe
 Checked on the dev site (5.15.0): the Rovo agent picker lists **Decision Check twice**, once for the Jira install and once for the Confluence install. Provenance saw the same thing.
 
 - **The usual fix:** `app.compatibility` (one shared installation, Provenance ADR 0007). Provenance ADR 0007 says the Forge app-compatibility docs require a Marketplace-listed app set up this way to be paid. Not re-checked here. DDG is the Marketplace entry, so we don't use it.
-- **Both copies should behave the same:** the actions call Jira and Confluence over REST from either install, so a judge should get the same answer whichever they pick. Not checked yet: it needs a Rovo chat in each.
+- **Both copies should behave the same:** the actions call Jira and Confluence over REST from either install, so a judge should get the same answer whichever they pick. Checked on 19 Nov with one chat in each.
 - **Decision (coordinator, 19 Nov):** keep the duplicate. `app.compatibility` requires a paid listing for Marketplace apps, and DDG is our Marketplace entry.
-- **For judges:** the picker shows "Decision Check" twice. **Pick either one**: both run the same actions as the person chatting and give the same answer. The README and the demo say so.
+- **For judges:** the picker shows "Decision Check" twice. **Pick either one**: both run the same actions as the person chatting and give the same answer. Checked 19 Nov: both copies answered "Check DDGD-3 against our decisions" with "Conflicts with ADR-012", citing both sides. The README and the demo say so.
 
 ## Consequences
 
 - Rovo chat uses Rovo's own model, not the app's Forge LLM budget, so the app's daily cap doesn't apply.
-- Not checked: a real Rovo chat answer. It needs a Rovo conversation, and this sprint has no paid runs. The actions are covered by unit tests.
+- Checked: a real Rovo chat on both copies (19 Nov). Not checked: another Rovo agent calling the skill.

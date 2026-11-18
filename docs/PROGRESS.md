@@ -10,6 +10,7 @@ Newest first. History before 12 Nov is in the hub's `docs/PROGRESS.md`.
 - #41: a failed read now returns a citable failure token. The unreadable-page scenario expects its claim through `failureIncludes`, citing `cN:failed`, and the prompt asks for that claim. A test shows a claim citing the search hit instead fails. The panels render claims with the shared timeline, which shows failed claims as "Could not read".
 - Dropped this app's own cost-log wrapper: the shared handler logs one cost line per scenario now. A test checks there is exactly one.
 - ADR 0012: keep the duplicate Rovo listing (coordinator); judges can pick either "Decision Check".
+- Rovo chat check on the dev site (5.17.0), on both "Decision Check" copies, starter "Check DDGD-3 against our decisions": both answered "Conflicts with ADR-012", quoted DDGD-3 ("Add a MongoDB replica set…") and ADR-012 (ID 3637249, "All new services must use Postgres…"), with a link to the page. Rovo runs on the site's Rovo, not the app's Forge LLM.
 - Not used: `precheck`. The hub's eval runner keeps a tool's precheck when fixtures replace `run`, so a precheck that reads Jira or Confluence would refuse in replay and live evals. The owner rule stays in `run()`.
 
 ## 2026-11-12
