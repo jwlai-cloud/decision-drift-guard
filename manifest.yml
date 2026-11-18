@@ -89,7 +89,7 @@ modules:
       handler: index.runJob
       timeoutSeconds: 300
     - key: live-evals
-      handler: index.liveEvals
+      handler: index.liveEvalsTrigger
     - key: live-evals-run
       handler: index.liveEvalsRun
       timeoutSeconds: 300
