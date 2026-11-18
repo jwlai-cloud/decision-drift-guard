@@ -133,6 +133,9 @@ app:
             type: any
           createdAt:
             type: string
+          # Declared in 5.1.0 and can't be removed. Unused: the flag is a plain key (store.js).
+          needsReview:
+            type: boolean
         indexes:
           - projectKey
           - pageId
