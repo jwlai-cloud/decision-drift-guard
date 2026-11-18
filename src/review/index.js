@@ -4,7 +4,7 @@ import { timelineRows } from '@codegeist/agent';
 import { asApp, asUser, route, confluence, getPage } from '../atlassian.js';
 import { guardrailsForPage, markNeedsReview, saveGuardrail } from '../store.js';
 import { storageToText } from '../lib/text.js';
-import { guardrailsToReview, guardrailsBackOnPage, reviewGoal, OPEN_RUN } from './rules.js';
+import { guardrailsToReview, guardrailsBackOnPage, reviewGoal, OPEN_RUN, STALE_MS } from './rules.js';
 import { reviewAgent } from './agent.js';
 
 const runKey = (pageId) => `reviewrun:${pageId}`;
@@ -17,20 +17,34 @@ export async function onPageEvent(event) {
   const page = await getPage(asApp(), pageId);
   const text = storageToText(page.storage);
   for (const g of guardrailsBackOnPage(active, text)) await saveGuardrail({ ...g, needsReview: false }, g.id);
-  const open = await kvs.get(runKey(pageId)).then((id) => id && reviewAgent.get(id));
-  if (OPEN_RUN.includes(open?.status)) return; // one review at a time per page
+  const prev = await kvs.get(runKey(pageId));
+  const open = prev?.runId && (await reviewAgent.get(prev.runId));
+  if (OPEN_RUN.includes(open?.status)) {
+    if (Date.now() - Date.parse(prev.at) < STALE_MS) return; // one review at a time per page
+    await reviewAgent.cancel(prev.runId, { accountId: 'app:stale-review' }); // nobody acted for a day
+  }
   const toReview = guardrailsToReview(active, text);
-  if (!toReview.length) return; // every quote is still on the page: nothing changed for the guardrails
-  await markNeedsReview(toReview);
-  const ids = toReview.map((g) => g.id);
-  const { runId } = await reviewAgent.start({
-    goal: reviewGoal(pageId, ids),
-    input: { pageId, guardrailIds: ids, projectKeys: [...new Set(toReview.map((g) => g.projectKey))] },
-  });
-  await kvs.set(runKey(pageId), runId);
-  console.log(JSON.stringify({ review: pageId, guardrails: ids, runId }));
+  if (!toReview.length) return; // quotes unchanged, already marked, or kept: no model call
+  // Claim the page before starting, so two quick edits can't both start a run.
+  const lock = `reviewlock:${pageId}`;
+  try {
+    await kvs.set(lock, Date.now(), { keyPolicy: 'FAIL_IF_EXISTS', ttl: { value: 10, unit: 'MINUTES' } });
+  } catch {
+    return; // another event is starting the review
+  }
+  try {
+    await markNeedsReview(toReview);
+    const ids = toReview.map((g) => g.id);
+    const { runId } = await reviewAgent.start({
+      goal: reviewGoal(pageId, ids),
+      input: { pageId, guardrailIds: ids, projectKeys: [...new Set(toReview.map((g) => g.projectKey))] },
+    });
+    await kvs.set(runKey(pageId), { runId, at: new Date().toISOString() });
+    console.log(JSON.stringify({ review: pageId, guardrails: ids, runId }));
+  } finally {
+    await kvs.delete(lock);
+  }
 }
-
 export const reviewStep = (event, context) => reviewAgent.step(event, context);
 
 const pageIdOf = (context) => {
@@ -43,21 +57,21 @@ const pageIdOf = (context) => {
 // person's own session.
 async function assertCanEditPage(pageId) {
   const p = await confluence(asUser(), route`/wiki/api/v2/pages/${pageId}?include-operations=true`);
-  const ops = p.operations?.results ?? p.operations ?? [];
-  if (!ops.some((o) => o.operation === 'update')) throw new Error('You need permission to edit this page to approve guardrail changes.');
+  const ops = Array.isArray(p.operations?.results) ? p.operations.results : Array.isArray(p.operations) ? p.operations : [];
+  if (!ops.some((o) => o.operation === 'update' && (o.targetType ?? 'page') === 'page')) throw new Error('You need permission to edit this page to approve guardrail changes.');
 }
 
 export async function reviewState(context) {
   const pageId = pageIdOf(context);
   const guardrails = (await guardrailsForPage(pageId)).map((g) => ({ id: g.id, text: g.text, projectKey: g.projectKey, status: g.status, needsReview: Boolean(g.needsReview) }));
-  const runId = await kvs.get(runKey(pageId));
+  const runId = (await kvs.get(runKey(pageId)))?.runId;
   const run = runId && (await reviewAgent.get(runId));
   return { guardrails, run: run ? { ...timelineRows(run, await reviewAgent.trace(runId)) } : null };
 }
 
 export async function reviewDecide(payload, context) {
   const pageId = pageIdOf(context);
-  const runId = await kvs.get(runKey(pageId));
+  const runId = (await kvs.get(runKey(pageId)))?.runId;
   if (!runId) throw new Error('No review on this page.');
   await assertCanEditPage(pageId);
   const callId = String(payload.callId);

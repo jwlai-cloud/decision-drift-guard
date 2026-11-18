@@ -2,7 +2,8 @@
 // guardrails under review on it (run.input). They act as the app; a person approves each change.
 import { route } from '@forge/api';
 import { jira, getPage } from '../atlassian.js';
-import { guardrailsForPage, saveGuardrail, retireGuardrail } from '../store.js';
+import { guardrailsForPage, saveGuardrail, retireGuardrail, keepGuardrail } from '../store.js';
+import { MIN_EDIT_QUOTE } from './rules.js';
 import { storageToText, containsVerbatim, norm } from '../lib/text.js';
 
 const obj = (properties, required) => ({ type: 'object', properties, required, additionalProperties: false });
@@ -66,7 +67,7 @@ export const proposeGuardrailChange = {
       guardrailId: GUARDRAIL_ID,
       action: { type: 'string', enum: ['keep', 'edit', 'retire'] },
       text: { type: 'string', minLength: 1, maxLength: 300, description: 'For edit: the new rule' },
-      quote: { type: 'string', minLength: 8, maxLength: 1000, description: 'For edit: exact sentences from the current page' },
+      quote: { type: 'string', minLength: 30, maxLength: 1000, description: 'For edit: exact sentences from the current page' },
       reason: { type: 'string', minLength: 1, maxLength: 500 },
     },
     ['guardrailId', 'action', 'reason'],
@@ -76,10 +77,12 @@ export const proposeGuardrailChange = {
     const pageId = ctx.input.pageId;
     const g = (await guardrailsForPage(pageId)).find((x) => x.id === guardrailId);
     if (!g) throw new Error(`Guardrail ${guardrailId} is not on page ${pageId}.`);
+    if (g.status !== 'active') throw new Error(`Guardrail ${guardrailId} is already ${g.status}.`);
     if (action === 'retire') await retireGuardrail(guardrailId, pageId);
-    else if (action === 'keep') await saveGuardrail({ ...g, needsReview: false }, guardrailId);
+    else if (action === 'keep') await keepGuardrail(g);
     else {
       if (!text || !quote) throw new Error('An edit needs the new rule and quote.');
+      if (quote.trim().length < MIN_EDIT_QUOTE) throw new Error(`The new quote must be at least ${MIN_EDIT_QUOTE} characters: a full sentence from the page.`);
       const page = await getPage(ctx.asApp(), pageId);
       if (!containsVerbatim(storageToText(page.storage), quote)) throw new Error('The new quote is not on the current page word for word.');
       await saveGuardrail({ ...g, text: norm(text).slice(0, 300), quote: norm(quote), needsReview: false }, guardrailId);

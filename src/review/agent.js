@@ -15,6 +15,8 @@ export const reviewAgent = createAgent({
   kvs,
   api,
   queue: new Queue({ key: 'ddg-review-steps' }),
-  canApprove: ({ accountId }) => Boolean(accountId), // the resolver has already checked edit rights
+  // The review resolver checks edit rights on the page before it approves or rejects. The trigger
+  // cancels a stale run as 'app:stale-review'.
+  canApprove: ({ accountId }) => Boolean(accountId),
   dailyCap: capFromEnv(process.env.DDG_DAILY_CAP),
 });

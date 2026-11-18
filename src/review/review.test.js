@@ -19,6 +19,8 @@ test('guardrailsToReview: only active guardrails whose quote left the page', () 
   assert.match(reviewGoal('7', ['gone']), /page 7 .* gone/);
   const flagged = [{ id: 'back', status: 'active', needsReview: true, quote: QUOTE }, { id: 'still', status: 'active', needsReview: true, quote: 'Not on the page.' }];
   assert.deepEqual(guardrailsBackOnPage(flagged, page).map((g) => g.id), ['back']);
+  // Already marked (pending or rejected) or kept: no new run on later edits.
+  assert.deepEqual(guardrailsToReview([{ id: 'm', status: 'active', needsReview: true, quote: 'gone gone gone' }, { id: 'k', status: 'active', kept: true, quote: 'gone gone gone' }], page), []);
 });
 
 test('review tools stay on the run\'s page, guardrails and projects', async () => {

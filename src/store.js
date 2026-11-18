@@ -8,6 +8,7 @@ import { asApp, asUser, readProjectGuardrails, writeProjectGuardrails } from './
 
 const guardrails = () => kvs.entity('guardrail');
 const reviewKey = (id) => `needsreview:${id}`;
+const keptKey = (id) => `kept:${id}`;
 const withId = ({ key, value }) => ({ id: key, ...value });
 
 // Read-change-write of the project property. Tries as the app, then as the user
@@ -45,10 +46,15 @@ export async function saveGuardrail(g, id = `g-${randomUUID()}`) {
     createdAt: g.createdAt ?? new Date().toISOString(),
   };
   const needsReview = Boolean(g.needsReview);
-  await updateProject(g.projectKey, (list) => [...list.filter((x) => x.id !== id), { id, ...value, needsReview }]);
+  // Merge with the property row: "not a conflict" rulings live only there (addDismissReason).
+  await updateProject(g.projectKey, (list) => {
+    const old = list.find((x) => x.id === id);
+    return [...list.filter((x) => x.id !== id), { ...old, id, ...value, dismissReasons: old?.dismissReasons ?? value.dismissReasons, needsReview }];
+  });
   await guardrails().set(id, value);
   // The "needs review" flag (#5) is a plain key: the entity schema stays as it was.
   await (needsReview ? kvs.set(reviewKey(id), true) : kvs.delete(reviewKey(id)));
+  if (!g.kept) await kvs.delete(keptKey(id)); // a real edit or new save ends an earlier "keep"
   return id;
 }
 
@@ -79,6 +85,13 @@ export async function markNeedsReview(list) {
   for (const g of list) await saveGuardrail({ ...g, needsReview: true }, g.id);
 }
 
+// "Keep" on review: the rule holds although its quote left the page. It is not reviewed again
+// until the guardrail is saved anew.
+export async function keepGuardrail(g) {
+  await saveGuardrail({ ...g, needsReview: false, kept: true }, g.id);
+  await kvs.set(keptKey(g.id), true);
+}
+
 async function queryBy(index, value) {
   const out = [];
   let cursor;
@@ -96,7 +109,7 @@ async function queryBy(index, value) {
 
 export async function guardrailsForPage(pageId) {
   const list = await queryBy('pageId', String(pageId));
-  return Promise.all(list.map(async (g) => ({ ...g, needsReview: Boolean(await kvs.get(reviewKey(g.id))) })));
+  return Promise.all(list.map(async (g) => ({ ...g, needsReview: Boolean(await kvs.get(reviewKey(g.id))), kept: Boolean(await kvs.get(keptKey(g.id))) })));
 }
 
 export const getCheck = (issueId) => kvs.get(`check:${issueId}`);
