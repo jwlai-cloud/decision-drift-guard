@@ -38,7 +38,8 @@ export async function buildAllowlist(client, guardrailPageIds) {
 
 // For the tools: a real run always carries the list. No list in a real run means no pages.
 export function pageAllowed(ctx, pageId) {
-  const { issueKey, allowedPages } = ctx.input ?? {};
+  const { issueKey, allowedPages, rovo } = ctx.input ?? {};
   if (Array.isArray(allowedPages)) return allowedPages.includes(String(pageId));
-  return !issueKey; // a real run always carries a list; only tool unit tests run with no scope
+  if (rovo) return true; // Rovo reads as the person chatting: Confluence enforces page access itself
+  return !issueKey; // a real agent run always carries a list; only tool unit tests run with no scope
 }

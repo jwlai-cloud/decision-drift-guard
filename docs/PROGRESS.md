@@ -23,6 +23,11 @@ Newest first. History before 12 Nov is in the hub's `docs/PROGRESS.md`.
 - Agent reads stay app-only, and a page allowlist closes the read gap (ADR 0009). It is built when the run starts, with the person's own session. Pages the person can't open never reach the agent.
 - #21 eval gaps: the prompt always runs `search_decisions`, and the check scenarios now require it. The agent reports its verdict with a new `record_verdict` tool (`conflict`, `no_conflict`, `could_not_check`), and the scenarios check that value, not the answer's wording (`src/agent/evals/checks.js`).
 
+## 2026-11-19 (Rovo)
+
+**Done**
+- #7, #19: a Rovo agent, "Decision Check", and a `rovo:skill`, "check-against-decisions", backed by four read-only actions that reuse the Decision agent's tools and act as the person chatting (ADR 0012). Deployed (5.15.0): the agent is in the Rovo picker, but listed twice (once per install, the same as Provenance). Accepted for now; the options are in ADR 0012. No Rovo chat run yet.
+
 ## 2026-11-19
 
 **Done**
