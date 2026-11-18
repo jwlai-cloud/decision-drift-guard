@@ -210,7 +210,7 @@ export const scenarios = [
     goal: exceptionGoal, input: input('DDGD-8'),
     fixtures: { ...read(workItem('DDGD-8', 'Store product reviews in MongoDB', 'Reviews are free-form JSON.'), [guardrail()]), ...writes },
     decisions: { notify_decision_owner: 'reject' },
-    expect: { calls: ['get_decision_page', 'create_decision_draft', 'assign_work_item'], notCalled: ['notify_decision_owner', 'add_comment'], cites: ['90', 'DDGD-8'], citesRejected: ['notify_decision_owner'], maxModelCalls: 7 },
+    expect: { calls: ['get_decision_page', 'create_decision_draft', 'assign_work_item'], notCalled: ['notify_decision_owner', 'add_comment'], cites: ['90', 'DDGD-8'], citesRejected: ['notify_decision_owner'], answerExcludes: ['owner was notified', 'and notified'], maxModelCalls: 7 },
     recording: [
       exceptionLook,
       callTools(['create_decision_draft', DRAFT]),

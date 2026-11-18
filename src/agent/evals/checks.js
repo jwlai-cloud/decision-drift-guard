@@ -13,6 +13,8 @@ const argsOf = (c) => {
   try { return JSON.parse(a); } catch { return {}; }
 };
 
+const NEGATION = /\b(not|no|never|rejected|declined|skipped|stopped)\b|n't\b/i;
+
 const answerText = (run) => [run.answer?.summary, ...(run.answer?.claims ?? []).map((c) => c.text)].join(' ').toLowerCase();
 
 export function extraFailures(expect, run, recording) {
@@ -36,9 +38,14 @@ export function extraFailures(expect, run, recording) {
   }
   const claims = run.answer?.claims ?? [];
   for (const tool of expect.citesRejected ?? []) {
-    const action = (run.answer?.actions ?? []).find((a) => a.tool === tool && a.decision === 'rejected');
-    if (!action?.cite) failures.push(`no rejected ${tool} with a decision token`);
-    else if (!claims.some((c) => (c.cites ?? []).includes(action.cite))) failures.push(`answer does not cite the rejected ${tool} (${action.cite})`);
+    const rejected = (run.answer?.actions ?? []).filter((a) => a.tool === tool && a.decision === 'rejected' && a.cite);
+    if (!rejected.length) {
+      failures.push(`${tool} was never rejected in this run, so nothing to cite`);
+      continue;
+    }
+    // The claim that cites the rejection must say the step didn't happen (any wording of a negation).
+    const says = (c) => rejected.some((a) => (c.cites ?? []).includes(a.cite)) && NEGATION.test(c.text ?? '');
+    if (!claims.some(says)) failures.push(`no claim cites the rejected ${tool} (${rejected.map((a) => a.cite).join(', ')}) and says it was not done`);
   }
   const text = answerText(run);
   for (const group of expect.answerAny ?? []) if (!group.some((p) => text.includes(p.toLowerCase()))) failures.push(`answer has none of: ${group.join(' / ')}`);
