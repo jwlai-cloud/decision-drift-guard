@@ -18,6 +18,8 @@ import { storageToText, containsVerbatim, norm, csv } from './lib/text.js';
 import { shouldCheck } from './lib/scope.js';
 import { reviewState, reviewDecide } from './review/index.js';
 export { onPageEvent, reviewStep } from './review/index.js';
+import { projectOverview } from './lib/overview.js';
+import { allChecks } from './store.js';
 
 const resolver = new Resolver();
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -209,6 +211,14 @@ resolver.define('agentDecide', async ({ payload, context }) => {
 
 resolver.define('reviewState', ({ context }) => reviewState(context));
 resolver.define('reviewDecide', ({ payload, context }) => reviewDecide(payload, context));
+
+// ---------- Jira: project overview (#6) ----------
+
+resolver.define('projectOverview', async ({ context }) => {
+  const projectKey = context.extension?.project?.key;
+  if (!projectKey) throw new Error('No project in context.');
+  return projectOverview(projectKey, await guardrailsForProject(projectKey), await allChecks());
+});
 
 // ---------- Demo data ----------
 
