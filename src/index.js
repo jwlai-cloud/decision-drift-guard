@@ -6,6 +6,8 @@ import { agent } from './agent/index.js';
 import { agentGoal } from './agent/goals.js';
 import { chat } from '@forge/llm';
 import { liveEvals } from './agent/evals/live.js';
+import { rovoAction } from './rovo/actions.js';
+import * as tools from './agent/tools.js';
 import { Queue } from '@forge/events';
 import { buildAllowlist } from './agent/allowlist.js';
 import { guardrailsForProject } from './store.js';
@@ -231,6 +233,14 @@ resolver.define('projectOverview', async ({ context }) => {
   }
   return { ...projectOverview(projectKey, await guardrailsForProject(projectKey), checks, visible, { truncated: truncated || keys.length > 100 }), siteUrl: context.siteUrl ?? '' };
 });
+
+// ---------- Rovo: Decision Check agent and the "check against decisions" skill (#7, #19) ----------
+// Read-only actions, acting as the person chatting.
+
+export const rovoGetWorkItem = rovoAction(tools.getWorkItem, asUser);
+export const rovoListGuardrails = rovoAction(tools.listGuardrails, asUser);
+export const rovoSearchDecisions = rovoAction(tools.searchDecisions, asUser);
+export const rovoGetDecisionPage = rovoAction(tools.getDecisionPage, asUser);
 
 // ---------- Demo data ----------
 

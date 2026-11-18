@@ -3,6 +3,80 @@ modules:
     - key: ddg-llm
       model:
         - claude
+  rovo:agent:
+    - key: ddg-decision-check
+      name: Decision Check
+      description: Checks a Jira work item, or a plan in words, against your team's decisions in Confluence. Confirms each decision is still current and cites both sides.
+      prompt: resource:agent-prompt;decision-check.txt
+      conversationStarters:
+        - Check DDGD-3 against our decisions
+        - Does keeping cart sessions in MongoDB go against any decision?
+        - Which decisions apply to DDGD-10?
+      actions:
+        - get_work_item
+        - list_guardrails
+        - search_decisions
+        - get_decision_page
+  rovo:skill:
+    - key: check-against-decisions
+      source:
+        dir: skills/check-against-decisions
+      dependencies:
+        tools:
+          - get_work_item
+          - list_guardrails
+          - search_decisions
+          - get_decision_page
+  action:
+    - key: get_work_item
+      name: Get work item
+      function: rovo-get-work-item
+      actionVerb: GET
+      description: Read a Jira work item's summary, description, status, components, labels and recent history, to check it against decisions.
+      inputs:
+        key:
+          title: Work item key
+          type: string
+          required: true
+          description: Key of the Jira work item, for example DDGD-3.
+    - key: list_guardrails
+      name: List guardrails
+      function: rovo-list-guardrails
+      actionVerb: GET
+      description: List the confirmed guardrails of a Jira project, each with its decision page and exact quote, and the team's "not a conflict" rulings.
+      inputs:
+        projectKey:
+          title: Project key
+          type: string
+          required: true
+          description: Jira project key, for example DDGD.
+    - key: search_decisions
+      name: Search decisions
+      function: rovo-search-decisions
+      actionVerb: GET
+      description: Search Confluence decision pages (ADRs, design decisions) by words, for example the technologies a work item names.
+      inputs:
+        text:
+          title: Search words
+          type: string
+          required: true
+          description: Words to search for, for example "MongoDB session store".
+        spaceKey:
+          title: Space key
+          type: string
+          required: false
+          description: Optional Confluence space key to search in.
+    - key: get_decision_page
+      name: Get decision page
+      function: rovo-get-decision-page
+      actionVerb: GET
+      description: Read a Confluence decision page, its owner, and whether the decision is current or superseded.
+      inputs:
+        pageId:
+          title: Page ID
+          type: string
+          required: true
+          description: Confluence page ID, for example 3637249.
   confluence:contentAction:
     - key: ddg-create-guardrails
       title: Create guardrails
@@ -93,6 +167,14 @@ modules:
     - key: live-evals-run
       handler: index.liveEvalsRun
       timeoutSeconds: 300
+    - key: rovo-get-work-item
+      handler: index.rovoGetWorkItem
+    - key: rovo-list-guardrails
+      handler: index.rovoListGuardrails
+    - key: rovo-search-decisions
+      handler: index.rovoSearchDecisions
+    - key: rovo-get-decision-page
+      handler: index.rovoGetDecisionPage
     - key: agent-sweep
       handler: index.agentSweep
       timeoutSeconds: 120 # sweeps two agents in turn
@@ -115,6 +197,8 @@ resources:
     path: src/frontend/review.jsx
   - key: overview-ui
     path: src/frontend/overview.jsx
+  - key: agent-prompt
+    path: prompts
 permissions:
   scopes:
     - storage:app
