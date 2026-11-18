@@ -25,11 +25,11 @@ Newest first. History before 12 Nov is in the hub's `docs/PROGRESS.md`.
 
 ## 2026-11-18: Sprint 2 live eval (score of record)
 
-- **8 of 10 passed, 0 not run.** One run of main 7e47aeb (runtime d1afb41) plus the cost log in this PR, on dev, through the hub's `scripts/live-evals.sh`. No re-run.
-- **Cost: $0.81** for 10 scenarios ($0.06 to $0.12 each), summed from the new per-scenario log line in `src/agent/evals/live.js`. The cap was 80 for the run and is back to 50.
+- **8 of 10 passed, 0 not run.** One run of main 7e47aeb (runtime d1afb41) plus this PR's cost log, deployed from this PR's branch to dev, through the hub's `scripts/live-evals.sh`. No re-run.
+- **Cost: $0.81** for 10 scenarios ($0.06 to $0.12 each), summed from the new per-scenario log line in `src/agent/evals/live.js`. Exactly 10 cost lines were logged, one per scenario, each with a cost, so the sum is complete. The cap was 80 for the run and is back to 50.
 - Failures:
-  - Scenario 8 (notification rejected): the agent stopped correctly and said the step "was not completed", but it didn't cite the draft it created, and the phrase check wants "not notified" (#42).
-  - Scenario 9 (unreadable page): the agent recorded `could_not_check`, but it cited the failed page read, which has no citation, so grounding dropped the "could not be opened" claim (#41).
+  - Scenario 8 (notification rejected): the agent stopped correctly and said the step "was not completed", but it didn't cite the draft it created, and the phrase check wants "not notified" (this repo's #42).
+  - Scenario 9 (unreadable page): the agent recorded `could_not_check`, but it cited the failed page read, which has no citation, so grounding dropped the "could not be opened" claim (this repo's #41).
 - Before the run: deployed to dev, the issue panel and the project overview loaded, and the logs had no errors. A new EVAL_TOKEN was set for this run. It is not in the repo or in messages.
 
 ## 2026-11-18
