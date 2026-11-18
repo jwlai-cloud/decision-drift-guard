@@ -49,7 +49,7 @@ export const searchDecisions = {
   effect: 'read',
   schema: obj(
     {
-      text: { type: 'string', description: 'Words to search for, e.g. "MongoDB session store"' },
+      text: { type: 'string', minLength: 1, maxLength: 200, description: 'Words to search for, e.g. "MongoDB session store"' },
       spaceKey: { type: 'string', pattern: '^[A-Za-z0-9~_-]{1,255}$', description: 'Optional Confluence space key to search in' },
       limit: { type: 'integer', minimum: 1, maximum: 20, description: 'Max results, default 10' },
     },

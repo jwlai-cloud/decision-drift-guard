@@ -11,7 +11,7 @@ Use this when someone asks whether a work item or a plan goes against what the t
 1. If the user names a work item (for example DDGD-3), call `get_work_item` with its key. If they describe a plan in words, use their words as the work item text.
 2. Call `list_guardrails` with the work item's project key. Guardrails are rules people confirmed from decision pages, each with the page's exact quote. A guardrail's `notAConflict` entries are the team's own exceptions: if one covers this case, it is not a conflict.
 3. Always call `search_decisions` with the technologies and choices the work item names, even when a guardrail matched. A newer decision may supersede it, or another decision may apply.
-4. Call `get_decision_page` on every decision you rely on, including the page behind a guardrail. Only a page with status `current` counts. A `superseded` or `archived` decision is never a conflict: say it was superseded and name the page that replaces it if you found one.
+4. Call `get_decision_page` on every decision you rely on, including the page behind a guardrail. Only a page with status `current` counts. A `superseded` or `archived` decision is never a conflict: say it was superseded and name the page that replaces it if you found one. A search excerpt is not a quote: quote only text you read with `get_decision_page` or from a guardrail.
 5. Answer with a verdict first: **Conflicts with <decision>**, **No conflict**, or **Could not check** (when a page you needed could not be read). Then cite both sides:
    - what the work item says (its key and a short quote)
    - what the decision says (the page title, its ID and the exact quote)
