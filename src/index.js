@@ -5,10 +5,11 @@ import { timelineRows } from '@codegeist/agent';
 import { agent } from './agent/index.js';
 import { agentGoal } from './agent/goals.js';
 import { chat } from '@forge/llm';
-import { runScenario } from '@codegeist/agent/evals.js';
+import { liveEvalHandlers } from '@codegeist/agent/evals.js';
+import { Queue } from '@forge/events';
 import { agentConfig } from './agent/config.js';
 import { scenarios } from './agent/evals/scenarios.js';
-import { extraFailures } from './agent/evals/checks.js';
+import { liveChecks } from './agent/evals/checks.js';
 import { buildAllowlist } from './agent/allowlist.js';
 import { guardrailsForProject } from './store.js';
 import { kvs, getCheck, setCheck, getJob, setJob, getGuardrail, saveGuardrail, retireGuardrail, guardrailsForPage, addDismissReason } from './store.js';
@@ -18,6 +19,7 @@ import { storageToText, containsVerbatim, norm, csv } from './lib/text.js';
 import { shouldCheck } from './lib/scope.js';
 import { reviewState, reviewDecide } from './review/index.js';
 export { onPageEvent, reviewStep } from './review/index.js';
+import { reviewSweep } from './review/index.js';
 import { projectOverview } from './lib/overview.js';
 import { allChecks } from './store.js';
 
@@ -168,7 +170,9 @@ async function agentView(issueId, accountId) {
   const run = await agent.get(runId);
   if (!run) return null;
   if (run.startedBy !== accountId) return { status: run.status, rows: [], pending: [], othersRun: true };
-  return { ...timelineRows(run, await agent.trace(runId)), answer: run.answer };
+  // queued false at start: Forge's queue refused the push; the sweep pushes it within about 10 minutes.
+  const waitingForQueue = run.status === 'queued' && (await kvs.get(`agentqueued:${issueId}`)) === false;
+  return { ...timelineRows(run, await agent.trace(runId)), answer: run.answer, waitingForQueue };
 }
 
 resolver.define('agentRun', ({ context }) => agentView(issueIdOf(context), context.accountId));
@@ -186,12 +190,13 @@ resolver.define('agentStart', async ({ payload, context }) => {
   // The person is present here, so this search runs with their own rights (ADR 0009).
   const allowedPages = await buildAllowlist(asUser(), (await guardrailsForProject(issue.projectKey)).map((g) => g.pageId));
   if (guardrail && !allowedPages.includes(String(guardrail.pageId))) throw new Error('You cannot open the decision page this conflict comes from.');
-  const { runId } = await agent.start({
+  const { runId, queued } = await agent.start({
     goal: agentGoal(mode, issue, guardrail),
     input: { issueKey: issue.key, projectKey: issue.projectKey, allowedPages, ...(guardrail?.pageId && { pageId: String(guardrail.pageId) }) },
     startedBy: context.accountId,
   });
   await kvs.set(runKey(issueId), runId);
+  await kvs.set(`agentqueued:${issueId}`, queued); // read by every agentView, so the note survives polling
   return agentView(issueId, context.accountId);
 });
 
@@ -246,6 +251,17 @@ export async function onIssueEvent(event) {
 }
 
 export const agentStep = (event, context) => agent.step(event, context);
+// Re-pushes runs whose queue push failed or whose step job was lost (hub #22), for each agent.
+// Forge allows one five-minute scheduled trigger, so this one sweeps both agents.
+export const agentSweep = async () => {
+  for (const sweep of [() => agent.sweep(), () => reviewSweep()]) {
+    try {
+      await sweep();
+    } catch (e) {
+      console.warn(`sweep failed: ${e.message}`); // one agent's failure must not skip the other
+    }
+  }
+};
 
 // ---------- Async consumer ----------
 
@@ -264,22 +280,10 @@ export async function runJob(event) {
   console.warn(`unknown job type: ${body.type}`);
 }
 
-// ---------- Live evals (static web trigger, hub packages/shared/agent/README.md "Evals") ----------
-// One scenario per request. Spends real model calls, so it needs the EVAL_TOKEN secret.
+// ---------- Live evals (hub packages/shared/agent/README.md "Evals") ----------
+// A static web trigger queues one scenario; a consumer (300 s) runs it with this app's own checks
+// and stores the result under evals:status:<n>. Spends real model calls, so it needs EVAL_TOKEN.
 
-export async function liveEvals(req) {
-  const token = process.env.EVAL_TOKEN;
-  const n = Number(req.queryParameters?.scenario?.[0]);
-  const s = Number.isInteger(n) ? scenarios[n] : undefined;
-  if (!token || req.headers?.['x-eval-token']?.[0] !== token || !s) return { outputKey: 'end' };
-  const { name, pass, failures, recording, run } = await runScenario(agentConfig, s, { chat, capKvs: kvs });
-  const missing = extraFailures(s.expect, run, recording); // this app's own checks (ADR 0008)
-  const ok = pass && missing.length === 0;
-  console.log(JSON.stringify({ eval: name, pass: ok, failures: [...failures, ...missing], modelCalls: run.modelCalls, costUsd: run.costUsd }));
-  try {
-    await kvs.set(`evals:last:${n}`, { name, pass: ok, failures: [...failures, ...missing], answer: run.answer, recording });
-  } catch (e) {
-    console.log(JSON.stringify({ eval: name, recordingNotSaved: e.message }));
-  }
-  return { outputKey: ok ? 'pass' : 'fail' };
-}
+const evals = liveEvalHandlers({ agentConfig, scenarios, chat, kvs, queue: new Queue({ key: 'ddg-live-evals' }), checks: liveChecks });
+export const liveEvals = (req) => evals.trigger(req);
+export const liveEvalsRun = (event) => evals.consumer(event);

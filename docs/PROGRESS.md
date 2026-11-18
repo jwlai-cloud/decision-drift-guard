@@ -35,8 +35,13 @@ Newest first. History before 12 Nov is in the hub's `docs/PROGRESS.md`.
 
 - #6: a Jira project page, "Decision Drift Guard", lists the project's guardrails (status, needs review, decision page link, rulings), open flags, exception requests and "not a conflict" rulings. Checked on the dev site (5.6.0) for DDGD: 3 guardrails, 3 open flags, 0 exceptions, 1 ruling.
 
+- Runtime synced to hub 74806f4:
+  - A five-minute sweep re-pushes stuck runs for both agents (one trigger, because Forge allows only one five-minute trigger).
+  - The panel and the review modal say "waiting for the queue" when a start couldn't reach the queue.
+  - Live evals queue and poll through `liveEvalHandlers`, with this app's own checks (`liveChecks`). A test shows those checks fail a wrong verdict that the runtime alone would pass.
+
 **Next**
-- Runtime sync to hub b5dbacc.
+- Sprint-end live eval (coordinator schedules it).
 
 ## 2026-11-13
 

@@ -37,3 +37,6 @@ export function extraFailures(expect, run, recording) {
   for (const p of expect.answerExcludes ?? []) if (text.includes(p.toLowerCase())) failures.push(`answer must not say "${p}"`);
   return failures;
 }
+
+// For liveEvalHandlers (hub #38): the same checks on every live result as in `npm test`.
+export const liveChecks = (scenario) => ({ failures: (r) => extraFailures(scenario.expect, r.run, r.recording) });

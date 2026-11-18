@@ -35,17 +35,19 @@ export async function onPageEvent(event) {
   try {
     await markNeedsReview(toReview);
     const ids = toReview.map((g) => g.id);
-    const { runId } = await reviewAgent.start({
+    const { runId, queued } = await reviewAgent.start({
       goal: reviewGoal(pageId, ids),
       input: { pageId, guardrailIds: ids, projectKeys: [...new Set(toReview.map((g) => g.projectKey))] },
+      pushRetryDelaysMs: [2000, 5000, 15000], // a trigger has 55 s
     });
-    await kvs.set(runKey(pageId), { runId, at: new Date().toISOString() });
+    await kvs.set(runKey(pageId), { runId, at: new Date().toISOString(), queued });
     console.log(JSON.stringify({ review: pageId, guardrails: ids, runId }));
   } finally {
     await kvs.delete(lock);
   }
 }
 export const reviewStep = (event, context) => reviewAgent.step(event, context);
+export const reviewSweep = () => reviewAgent.sweep();
 
 const pageIdOf = (context) => {
   const id = context.extension?.content?.id;
@@ -64,9 +66,11 @@ async function assertCanEditPage(pageId) {
 export async function reviewState(context) {
   const pageId = pageIdOf(context);
   const guardrails = (await guardrailsForPage(pageId)).map((g) => ({ id: g.id, text: g.text, projectKey: g.projectKey, status: g.status, needsReview: Boolean(g.needsReview) }));
-  const runId = (await kvs.get(runKey(pageId)))?.runId;
+  const stored = await kvs.get(runKey(pageId));
+  const runId = stored?.runId;
   const run = runId && (await reviewAgent.get(runId));
-  return { guardrails, run: run ? { ...timelineRows(run, await reviewAgent.trace(runId)) } : null };
+  const waiting = run?.status === 'queued' && stored.queued === false; // the sweep will push it
+  return { guardrails, run: run ? { ...timelineRows(run, await reviewAgent.trace(runId)), waitingForQueue: waiting } : null };
 }
 
 export async function reviewDecide(payload, context) {

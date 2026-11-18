@@ -63,3 +63,25 @@ test('the superseded scenario needs both decision pages opened, not just a searc
   assert.notDeepEqual(extraFailures(expect, run, [...base, call('get_decision_page', { pageId: '7' })]), []); // page 8 never opened
   assert.deepEqual(extraFailures(expect, run, [call('get_decision_page', { pageId: '8' }), call('get_decision_page', { pageId: '7' }), ...base]), []); // any order
 });
+
+test('live evals run this app\'s own checks: a wrong verdict fails a scenario the runtime would pass', async () => {
+  const { liveEvalHandlers } = await import('@codegeist/agent/evals.js');
+  const { memoryKvs, memoryQueue, scriptedChat } = await import('@codegeist/agent/testing.js');
+  const { liveChecks } = await import('./checks.js');
+  const s = scenarios[0]; // clear conflict
+  const wrong = structuredClone(s.recording).map((r) => {
+    for (const c of r.choices[0].message.tool_calls ?? []) if (c.function.name === 'record_verdict') c.function.arguments = { ...c.function.arguments, verdict: 'no_conflict' };
+    return r;
+  });
+  const run = async (recording, checks) => {
+    const kvs = memoryKvs();
+    const queue = memoryQueue();
+    const h = liveEvalHandlers({ agentConfig, scenarios: [s], chat: scriptedChat(recording), kvs, queue, token: () => 'secret', log() {}, ...(checks && { checks }) });
+    await h.trigger({ headers: { 'x-eval-token': ['secret'] }, queryParameters: { scenario: ['0'], start: ['nonce01'] } });
+    await h.consumer(queue.jobs[0]);
+    return (await kvs.get('evals:status:0')).state;
+  };
+  assert.equal(await run(wrong), 'pass'); // the runtime's checks alone miss the wrong verdict
+  assert.equal(await run(wrong, liveChecks), 'fail');
+  assert.equal(await run(structuredClone(s.recording), liveChecks), 'pass');
+});
