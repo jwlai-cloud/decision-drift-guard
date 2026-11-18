@@ -170,7 +170,9 @@ async function agentView(issueId, accountId) {
   const run = await agent.get(runId);
   if (!run) return null;
   if (run.startedBy !== accountId) return { status: run.status, rows: [], pending: [], othersRun: true };
-  return { ...timelineRows(run, await agent.trace(runId)), answer: run.answer };
+  // queued false at start: Forge's queue refused the push; the sweep pushes it within about 10 minutes.
+  const waitingForQueue = run.status === 'queued' && (await kvs.get(`agentqueued:${issueId}`)) === false;
+  return { ...timelineRows(run, await agent.trace(runId)), answer: run.answer, waitingForQueue };
 }
 
 resolver.define('agentRun', ({ context }) => agentView(issueIdOf(context), context.accountId));
@@ -194,8 +196,8 @@ resolver.define('agentStart', async ({ payload, context }) => {
     startedBy: context.accountId,
   });
   await kvs.set(runKey(issueId), runId);
-  // queued false: Forge's queue refused the push; the sweep pushes it within about 10 minutes.
-  return { ...(await agentView(issueId, context.accountId)), queued };
+  await kvs.set(`agentqueued:${issueId}`, queued); // read by every agentView, so the note survives polling
+  return agentView(issueId, context.accountId);
 });
 
 resolver.define('agentDecide', async ({ payload, context }) => {

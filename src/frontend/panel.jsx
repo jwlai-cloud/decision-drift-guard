@@ -192,7 +192,7 @@ const App = () => {
             </Button>
           )}
           {agentWorking && <Spinner label="Agent working" />}
-          {agentView?.queued === false && agentView?.status === 'queued' && <Text>Waiting for the queue. The run starts within about 10 minutes.</Text>}
+          {agentView?.waitingForQueue && <Text>Waiting for the queue. The run starts within about 10 minutes.</Text>}
         </Inline>
         {agentView?.othersRun && <Text>Someone else's agent run is open on this work item.</Text>}
         {/* Forge returns {} for a null resolver result, so check for rows, not truthiness. */}

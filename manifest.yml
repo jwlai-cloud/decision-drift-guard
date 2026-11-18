@@ -95,6 +95,7 @@ modules:
       timeoutSeconds: 300
     - key: agent-sweep
       handler: index.agentSweep
+      timeoutSeconds: 120 # sweeps two agents in turn
     - key: agent-step
       handler: index.agentStep
       timeoutSeconds: 300
