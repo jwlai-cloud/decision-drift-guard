@@ -103,9 +103,8 @@ async function queryBy(index, value) {
     out.push(...res.results.map(withId));
     cursor = res.nextCursor;
     if (!cursor) break;
-    if (page === 9) truncated = true;
   }
-  return { checks: out, truncated };
+  return out;
 }
 
 export async function guardrailsForPage(pageId) {
@@ -128,8 +127,9 @@ export async function allChecks() {
     out.push(...res.results.map((r) => r.value));
     cursor = res.nextCursor;
     if (!cursor) break;
+    if (page === 9) truncated = true;
   }
-  return out;
+  return { checks: out, truncated };
 }
 export const setCheck = (issueId, check) => kvs.set(`check:${issueId}`, check);
 export const getJob = (jobId) => kvs.get(`job:${jobId}`);
