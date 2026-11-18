@@ -41,6 +41,8 @@ test('the read tools return only pages on the run\'s list', async () => {
 test('a real run without a list gets no pages', async () => {
   assert.equal(pageAllowed({ input: { issueKey: 'DDGD-3' } }, '7'), false);
   assert.equal(pageAllowed({ input: {} }, '7'), true); // tool unit tests only
+  assert.equal(pageAllowed({ input: { allowedPages: ['7'] } }, '8'), false); // a list always applies
+  assert.equal(pageAllowed({ input: { allowedPages: ['7'] } }, '7'), true);
 });
 
 test('a run reads only its own work item, project and allowed guardrails', async () => {

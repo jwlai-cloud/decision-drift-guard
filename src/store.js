@@ -7,6 +7,8 @@ import { retireIn, assertOnPage } from './lib/scope.js';
 import { asApp, asUser, readProjectGuardrails, writeProjectGuardrails } from './atlassian.js';
 
 const guardrails = () => kvs.entity('guardrail');
+const reviewKey = (id) => `needsreview:${id}`;
+const keptKey = (id) => `kept:${id}`;
 const withId = ({ key, value }) => ({ id: key, ...value });
 
 // Read-change-write of the project property. Tries as the app, then as the user
@@ -43,8 +45,16 @@ export async function saveGuardrail(g, id = `g-${randomUUID()}`) {
     dismissReasons: g.dismissReasons ?? [],
     createdAt: g.createdAt ?? new Date().toISOString(),
   };
-  await updateProject(g.projectKey, (list) => [...list.filter((x) => x.id !== id), { id, ...value }]);
+  const needsReview = Boolean(g.needsReview);
+  // Merge with the property row: "not a conflict" rulings live only there (addDismissReason).
+  await updateProject(g.projectKey, (list) => {
+    const old = list.find((x) => x.id === id);
+    return [...list.filter((x) => x.id !== id), { ...old, id, ...value, dismissReasons: old?.dismissReasons ?? value.dismissReasons, needsReview }];
+  });
   await guardrails().set(id, value);
+  // The "needs review" flag (#5) is a plain key: the entity schema stays as it was.
+  await (needsReview ? kvs.set(reviewKey(id), true) : kvs.delete(reviewKey(id)));
+  if (!g.kept) await kvs.delete(keptKey(id)); // a real edit or new save ends an earlier "keep"
   return id;
 }
 
@@ -64,8 +74,22 @@ export const addDismissReason = (projectKey, id, entry) =>
 // can only be retired from its own decision page.
 export async function retireGuardrail(id, pageId) {
   const g = assertOnPage(await guardrails().get(id), pageId);
-  await updateProject(g.projectKey, (list) => retireIn(list, id));
-  await guardrails().set(id, { ...g, status: 'retired' });
+  await updateProject(g.projectKey, (list) => retireIn(list, id).map((x) => (x.id === id ? { ...x, needsReview: false } : x)));
+  const { id: _id, needsReview: _n, ...rest } = g;
+  await guardrails().set(id, { ...rest, status: 'retired' });
+  await kvs.delete(reviewKey(id));
+}
+
+// #5: mark guardrails whose quote left their decision page. They keep flagging until reviewed.
+export async function markNeedsReview(list) {
+  for (const g of list) await saveGuardrail({ ...g, needsReview: true }, g.id);
+}
+
+// "Keep" on review: the rule holds although its quote left the page. It is not reviewed again
+// until the guardrail is saved anew.
+export async function keepGuardrail(g) {
+  await saveGuardrail({ ...g, needsReview: false, kept: true }, g.id);
+  await kvs.set(keptKey(g.id), true);
 }
 
 async function queryBy(index, value) {
@@ -83,7 +107,10 @@ async function queryBy(index, value) {
   return out;
 }
 
-export const guardrailsForPage = (pageId) => queryBy('pageId', String(pageId));
+export async function guardrailsForPage(pageId) {
+  const list = await queryBy('pageId', String(pageId));
+  return Promise.all(list.map(async (g) => ({ ...g, needsReview: Boolean(await kvs.get(reviewKey(g.id))), kept: Boolean(await kvs.get(keptKey(g.id))) })));
+}
 
 export const getCheck = (issueId) => kvs.get(`check:${issueId}`);
 export const setCheck = (issueId, check) => kvs.set(`check:${issueId}`, check);

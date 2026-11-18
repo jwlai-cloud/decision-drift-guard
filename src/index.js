@@ -16,6 +16,8 @@ import { enqueue, issueState, runCheck, runExtract } from './jobs.js';
 import { demoPage, demoProject, demoIssue } from './demo.js';
 import { storageToText, containsVerbatim, norm, csv } from './lib/text.js';
 import { shouldCheck } from './lib/scope.js';
+import { reviewState, reviewDecide } from './review/index.js';
+export { onPageEvent, reviewStep } from './review/index.js';
 
 const resolver = new Resolver();
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -202,6 +204,11 @@ resolver.define('agentDecide', async ({ payload, context }) => {
   else await agent.reject(runId, callId, { accountId, reason: 'Rejected in the issue panel' });
   return agentView(issueId, accountId);
 });
+
+// ---------- Confluence: Review guardrails (#5) ----------
+
+resolver.define('reviewState', ({ context }) => reviewState(context));
+resolver.define('reviewDecide', ({ payload, context }) => reviewDecide(payload, context));
 
 // ---------- Demo data ----------
 
