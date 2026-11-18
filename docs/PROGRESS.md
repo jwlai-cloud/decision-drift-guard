@@ -23,6 +23,15 @@ Newest first. History before 12 Nov is in the hub's `docs/PROGRESS.md`.
 - Agent reads stay app-only, and a page allowlist closes the read gap (ADR 0009). It is built when the run starts, with the person's own session. Pages the person can't open never reach the agent.
 - #21 eval gaps: the prompt always runs `search_decisions`, and the check scenarios now require it. The agent reports its verdict with a new `record_verdict` tool (`conflict`, `no_conflict`, `could_not_check`), and the scenarios check that value, not the answer's wording (`src/agent/evals/checks.js`).
 
+## 2026-11-18: Sprint 2 live eval (score of record)
+
+- **8 of 10 passed, 0 not run.** One run of main 7e47aeb (runtime d1afb41) plus the cost log in this PR, on dev, through the hub's `scripts/live-evals.sh`. No re-run.
+- **Cost: $0.81** for 10 scenarios ($0.06 to $0.12 each), summed from the new per-scenario log line in `src/agent/evals/live.js`. The cap was 80 for the run and is back to 50.
+- Failures:
+  - Scenario 8 (notification rejected): the agent stopped correctly and said the step "was not completed", but it didn't cite the draft it created, and the phrase check wants "not notified" (#42).
+  - Scenario 9 (unreadable page): the agent recorded `could_not_check`, but it cited the failed page read, which has no citation, so grounding dropped the "could not be opened" claim (#41).
+- Before the run: deployed to dev, the issue panel and the project overview loaded, and the logs had no errors. A new EVAL_TOKEN was set for this run. It is not in the repo or in messages.
+
 ## 2026-11-18
 
 **Done**
