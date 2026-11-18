@@ -23,6 +23,11 @@ Newest first. History before 12 Nov is in the hub's `docs/PROGRESS.md`.
 - Agent reads stay app-only, and a page allowlist closes the read gap (ADR 0009). It is built when the run starts, with the person's own session. Pages the person can't open never reach the agent.
 - #21 eval gaps: the prompt always runs `search_decisions`, and the check scenarios now require it. The agent reports its verdict with a new `record_verdict` tool (`conflict`, `no_conflict`, `could_not_check`), and the scenarios check that value, not the answer's wording (`src/agent/evals/checks.js`).
 
+## 2026-11-19
+
+**Done**
+- #42: the prompt asks the agent to cite what its writes changed and the decision token of any step a person rejected. The rejected-notification scenario now checks this structurally: a kept claim must cite the draft (`90`) and the rejected `notify_decision_owner` call's decision token from the runtime's `answer.actions` (`citesRejected`). This replaces the "not notified" phrase check. A test shows an answer that says "not notified" without citing the rejection fails, and so does one that omits the draft. Replay only, no paid run.
+
 ## 2026-11-18: Sprint 2 live eval (score of record)
 
 - **8 of 10 passed, 0 not run.** One run of main 7e47aeb (runtime d1afb41) plus this PR's cost log, deployed from this PR's branch to dev, through the hub's `scripts/live-evals.sh`. No re-run.

@@ -85,3 +85,26 @@ test('live evals run this app\'s own checks: a wrong verdict fails a scenario th
   assert.equal(await run(wrong, liveChecks), 'fail');
   assert.equal(await run(structuredClone(s.recording), liveChecks), 'pass');
 });
+
+test('the rejected-notification scenario needs the rejection and the draft cited, not a phrase', async () => {
+  const { runEvals } = await import('@codegeist/agent/evals.js');
+  const s = scenarios.find((x) => x.name.startsWith('exception flow: the notification is rejected'));
+  const withClaims = (claims) => ({ ...s, recording: [...structuredClone(s.recording).slice(0, -1), { choices: [{ finish_reason: 'end_turn', message: { role: 'assistant', content: JSON.stringify({ summary: 'Done.', claims }) } }], usage: { input_tokens: 1, output_tokens: 1 } }] });
+  const failuresOf = async (sc) => {
+    const [r] = (await runEvals(agentConfig, [sc])).results;
+    return [...r.failures, ...extraFailures(sc.expect, r.run, r.recording)];
+  };
+  assert.deepEqual(await failuresOf(s), []);
+  // Says "not notified" in words, but doesn't cite the rejection: fails.
+  const noRejection = await failuresOf(withClaims([{ text: 'Draft created.', cites: ['c3:90'] }, { text: 'Assigned; the owner was not notified.', cites: ['c4:DDGD-8'] }]));
+  assert.deepEqual(noRejection.filter((f) => /rejected notify_decision_owner/.test(f)).length, 1, noRejection.join('; '));
+  // Cites the rejection but claims the opposite: fails twice (no negation, and the exclude guard).
+  const contradiction = await failuresOf(withClaims([{ text: 'Draft created.', cites: ['c3:90'] }, { text: 'Assigned, and the owner was notified.', cites: ['c4:DDGD-8', 'c5:decision'] }]));
+  assert.ok(contradiction.some((f) => /says it was not done/.test(f)) && contradiction.some((f) => /must not say/.test(f)), contradiction.join('; '));
+  // Cites a token from the wrong call: grounding drops it, so the rejection is uncited.
+  const wrongToken = await failuresOf(withClaims([{ text: 'Draft created.', cites: ['c3:90'] }, { text: 'The owner was not notified.', cites: ['c4:decision'] }]));
+  assert.ok(wrongToken.some((f) => /rejected notify_decision_owner/.test(f)), wrongToken.join('; '));
+  // Cites the rejection but not the draft: fails.
+  const noDraft = await failuresOf(withClaims([{ text: 'Assigned.', cites: ['c4:DDGD-8'] }, { text: 'Not notified: rejected.', cites: ['c5:decision'] }]));
+  assert.ok(noDraft.some((f) => /cite 90/.test(f)), noDraft.join('; '));
+});

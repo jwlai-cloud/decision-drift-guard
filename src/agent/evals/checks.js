@@ -5,11 +5,15 @@
 //                   tool name, or [name, args] when some arguments must match (e.g. a page ID)
 //   answerAny:      groups of phrases; each group needs at least one of its phrases
 //   answerExcludes: phrases that must not appear
+//   citesRejected:  tools a person rejected; a kept claim must cite that call's decision token
+//                   (from the runtime's answer.actions), so the answer says the step was not done
 const argsOf = (c) => {
   const a = c.function.arguments;
   if (typeof a !== 'string') return a ?? {};
   try { return JSON.parse(a); } catch { return {}; }
 };
+
+const NEGATION = /\b(not|no|never|rejected|declined|skipped|stopped)\b|n't\b/i;
 
 const answerText = (run) => [run.answer?.summary, ...(run.answer?.claims ?? []).map((c) => c.text)].join(' ').toLowerCase();
 
@@ -31,6 +35,17 @@ export function extraFailures(expect, run, recording) {
       .filter((v) => VERDICTS.includes(v));
     if (new Set(verdicts).size > 1) failures.push(`changing verdicts: ${verdicts.join(', ')}`);
     else if (verdicts.at(-1) !== expect.verdict) failures.push(`verdict ${verdicts.at(-1) ?? 'none'}, expected ${expect.verdict}`);
+  }
+  const claims = run.answer?.claims ?? [];
+  for (const tool of expect.citesRejected ?? []) {
+    const rejected = (run.answer?.actions ?? []).filter((a) => a.tool === tool && a.decision === 'rejected' && a.cite);
+    if (!rejected.length) {
+      failures.push(`${tool} was never rejected in this run, so nothing to cite`);
+      continue;
+    }
+    // The claim that cites the rejection must say the step didn't happen (any wording of a negation).
+    const says = (c) => rejected.some((a) => (c.cites ?? []).includes(a.cite)) && NEGATION.test(c.text ?? '');
+    if (!claims.some(says)) failures.push(`no claim cites the rejected ${tool} (${rejected.map((a) => a.cite).join(', ')}) and says it was not done`);
   }
   const text = answerText(run);
   for (const group of expect.answerAny ?? []) if (!group.some((p) => text.includes(p.toLowerCase()))) failures.push(`answer has none of: ${group.join(' / ')}`);
