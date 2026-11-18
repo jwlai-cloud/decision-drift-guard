@@ -11,6 +11,13 @@ modules:
       resolver:
         function: resolver
       viewportSize: large
+    - key: ddg-review-guardrails
+      title: Review guardrails
+      resource: review-ui
+      render: native
+      resolver:
+        function: resolver
+      viewportSize: large
   confluence:globalPage:
     - key: ddg-home
       title: Decision Drift Guard
@@ -33,6 +40,10 @@ modules:
       events:
         - avi:jira:created:issue
         - avi:jira:updated:issue
+    - key: ddg-page-trigger
+      function: on-page-event
+      events:
+        - avi:confluence:updated:page
   webtrigger:
     - key: ddg-live-evals
       function: live-evals
@@ -49,6 +60,9 @@ modules:
     - key: ddg-agent-consumer
       queue: ddg-agent-steps
       function: agent-step
+    - key: ddg-review-consumer
+      queue: ddg-review-steps
+      function: review-step
   function:
     - key: resolver
       handler: index.handler
@@ -62,6 +76,11 @@ modules:
     - key: agent-step
       handler: index.agentStep
       timeoutSeconds: 300
+    - key: on-page-event
+      handler: index.onPageEvent
+    - key: review-step
+      handler: index.reviewStep
+      timeoutSeconds: 300
 resources:
   - key: guardrails-ui
     path: src/frontend/guardrails.jsx
@@ -69,6 +88,8 @@ resources:
     path: src/frontend/home.jsx
   - key: panel-ui
     path: src/frontend/panel.jsx
+  - key: review-ui
+    path: src/frontend/review.jsx
 permissions:
   scopes:
     - storage:app
@@ -77,6 +98,7 @@ permissions:
     - manage:jira-configuration
     - manage:jira-project
     - read:page:confluence
+    - read:confluence-content.summary
     - read:label:confluence
     - search:confluence
     - write:page:confluence

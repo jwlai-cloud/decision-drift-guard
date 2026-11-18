@@ -39,6 +39,6 @@ export async function buildAllowlist(client, guardrailPageIds) {
 // For the tools: a real run always carries the list. No list in a real run means no pages.
 export function pageAllowed(ctx, pageId) {
   const { issueKey, allowedPages } = ctx.input ?? {};
-  if (!issueKey) return true; // unit tests of the tools run with no scope
-  return Array.isArray(allowedPages) && allowedPages.includes(String(pageId));
+  if (Array.isArray(allowedPages)) return allowedPages.includes(String(pageId));
+  return !issueKey; // a real run always carries a list; only tool unit tests run with no scope
 }

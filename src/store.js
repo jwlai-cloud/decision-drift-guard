@@ -40,6 +40,7 @@ export async function saveGuardrail(g, id = `g-${randomUUID()}`) {
     components: g.components ?? [],
     labels: g.labels ?? [],
     status: g.status ?? 'active',
+    needsReview: Boolean(g.needsReview),
     dismissReasons: g.dismissReasons ?? [],
     createdAt: g.createdAt ?? new Date().toISOString(),
   };
@@ -64,8 +65,13 @@ export const addDismissReason = (projectKey, id, entry) =>
 // can only be retired from its own decision page.
 export async function retireGuardrail(id, pageId) {
   const g = assertOnPage(await guardrails().get(id), pageId);
-  await updateProject(g.projectKey, (list) => retireIn(list, id));
-  await guardrails().set(id, { ...g, status: 'retired' });
+  await updateProject(g.projectKey, (list) => retireIn(list, id).map((x) => (x.id === id ? { ...x, needsReview: false } : x)));
+  await guardrails().set(id, { ...g, status: 'retired', needsReview: false });
+}
+
+// #5: mark guardrails whose quote left their decision page. They keep flagging until reviewed.
+export async function markNeedsReview(list) {
+  for (const g of list) await saveGuardrail({ ...g, needsReview: true }, g.id);
 }
 
 async function queryBy(index, value) {
