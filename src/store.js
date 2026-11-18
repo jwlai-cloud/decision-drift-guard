@@ -7,6 +7,7 @@ import { retireIn, assertOnPage } from './lib/scope.js';
 import { asApp, asUser, readProjectGuardrails, writeProjectGuardrails } from './atlassian.js';
 
 const guardrails = () => kvs.entity('guardrail');
+const reviewKey = (id) => `needsreview:${id}`;
 const withId = ({ key, value }) => ({ id: key, ...value });
 
 // Read-change-write of the project property. Tries as the app, then as the user
@@ -40,12 +41,14 @@ export async function saveGuardrail(g, id = `g-${randomUUID()}`) {
     components: g.components ?? [],
     labels: g.labels ?? [],
     status: g.status ?? 'active',
-    needsReview: Boolean(g.needsReview),
     dismissReasons: g.dismissReasons ?? [],
     createdAt: g.createdAt ?? new Date().toISOString(),
   };
-  await updateProject(g.projectKey, (list) => [...list.filter((x) => x.id !== id), { id, ...value }]);
+  const needsReview = Boolean(g.needsReview);
+  await updateProject(g.projectKey, (list) => [...list.filter((x) => x.id !== id), { id, ...value, needsReview }]);
   await guardrails().set(id, value);
+  // The "needs review" flag (#5) is a plain key: the entity schema stays as it was.
+  await (needsReview ? kvs.set(reviewKey(id), true) : kvs.delete(reviewKey(id)));
   return id;
 }
 
@@ -66,7 +69,9 @@ export const addDismissReason = (projectKey, id, entry) =>
 export async function retireGuardrail(id, pageId) {
   const g = assertOnPage(await guardrails().get(id), pageId);
   await updateProject(g.projectKey, (list) => retireIn(list, id).map((x) => (x.id === id ? { ...x, needsReview: false } : x)));
-  await guardrails().set(id, { ...g, status: 'retired', needsReview: false });
+  const { id: _id, needsReview: _n, ...rest } = g;
+  await guardrails().set(id, { ...rest, status: 'retired' });
+  await kvs.delete(reviewKey(id));
 }
 
 // #5: mark guardrails whose quote left their decision page. They keep flagging until reviewed.
@@ -89,7 +94,10 @@ async function queryBy(index, value) {
   return out;
 }
 
-export const guardrailsForPage = (pageId) => queryBy('pageId', String(pageId));
+export async function guardrailsForPage(pageId) {
+  const list = await queryBy('pageId', String(pageId));
+  return Promise.all(list.map(async (g) => ({ ...g, needsReview: Boolean(await kvs.get(reviewKey(g.id))) })));
+}
 
 export const getCheck = (issueId) => kvs.get(`check:${issueId}`);
 export const setCheck = (issueId, check) => kvs.set(`check:${issueId}`, check);
