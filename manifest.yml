@@ -26,6 +26,13 @@ modules:
       render: native
       resolver:
         function: resolver
+  jira:projectPage:
+    - key: ddg-project-overview
+      title: Decision Drift Guard
+      resource: overview-ui
+      render: native
+      resolver:
+        function: resolver
   jira:issuePanel:
     - key: ddg-issue-panel
       title: Decision Drift Guard
@@ -90,6 +97,8 @@ resources:
     path: src/frontend/panel.jsx
   - key: review-ui
     path: src/frontend/review.jsx
+  - key: overview-ui
+    path: src/frontend/overview.jsx
 permissions:
   scopes:
     - storage:app

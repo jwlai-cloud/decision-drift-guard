@@ -33,8 +33,10 @@ Newest first. History before 12 Nov is in the hub's `docs/PROGRESS.md`.
   - Restoring the sentence cleared the mark.
 - Replay scenarios cover edit, retire and a rejected proposal.
 
+- #6: a Jira project page, "Decision Drift Guard", lists the project's guardrails (status, needs review, decision page link, rulings), open flags, exception requests and "not a conflict" rulings. Checked on the dev site (5.6.0) for DDGD: 3 guardrails, 3 open flags, 0 exceptions, 1 ruling.
+
 **Next**
-- #6: project overview page.
+- Runtime sync to hub b5dbacc.
 
 ## 2026-11-13
 

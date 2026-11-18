@@ -113,6 +113,24 @@ export async function guardrailsForPage(pageId) {
 }
 
 export const getCheck = (issueId) => kvs.get(`check:${issueId}`);
+
+// #6: every stored check, for the project overview. Checks carry their projectKey.
+// ponytail: first 1,000 checks. Index checks by project if a site has more.
+export async function allChecks() {
+  const out = [];
+  let cursor;
+  let truncated = false;
+  for (let page = 0; page < 10; page++) {
+    let q = kvs.query().where('key', WhereConditions.beginsWith('check:')).limit(100);
+    if (cursor) q = q.cursor(cursor);
+    const res = await q.getMany();
+    out.push(...res.results.map((r) => r.value));
+    cursor = res.nextCursor;
+    if (!cursor) break;
+    if (page === 9) truncated = true;
+  }
+  return { checks: out, truncated };
+}
 export const setCheck = (issueId, check) => kvs.set(`check:${issueId}`, check);
 export const getJob = (jobId) => kvs.get(`job:${jobId}`);
 export const setJob = (jobId, job) => kvs.set(`job:${jobId}`, job);
