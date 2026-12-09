@@ -35,6 +35,8 @@ resolver.define('startExtract', async ({ context }) => {
   const pageId = context.extension?.content?.id;
   if (!pageId) throw new Error('No page in context.');
   const page = await getPage(asUser(), pageId);
+  // #57: a proposed exception restates the decision it argues against; it is not a decision.
+  if (/^proposed exception\b/i.test(page.title)) throw new Error('This page is a proposed exception, not a decision. Create guardrails from the decision page itself.');
   let projects = [];
   try {
     // ponytail: first 100 projects by name only. Page with startAt/isLast if a site has more.

@@ -175,7 +175,7 @@ const App = () => {
                 </Button>
                 {!check.exception && (
                   <Button isDisabled={busy || agentBusy || agentOpen} onClick={() => agentCall('agentStart', { mode: 'exception' })}>
-                    Draft an exception with the agent
+                    Request an exception with the agent
                   </Button>
                 )}
                 <Button isDisabled={busy} onClick={() => setDismissing(true)}>

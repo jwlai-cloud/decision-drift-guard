@@ -20,8 +20,19 @@ const PROJECT_KEY = { type: 'string', pattern: '^[A-Z][A-Z0-9_]{0,9}$', descript
 // Only tool objects are exported: the runtime registers Object.values(import * as tools).
 // A decision is superseded when its page carries one of these labels.
 const SUPERSEDED_LABELS = ['superseded', 'decision-superseded'];
-const pageStatus = (status, labels) =>
-  status !== 'current' ? status : labels.some((l) => SUPERSEDED_LABELS.includes(l.toLowerCase())) ? 'superseded' : 'current';
+// #57: an exception the agent proposed. It is a published page (so people can open it) but not a
+// decision until someone accepts it, so it never counts as current.
+const PROPOSED_LABEL = 'proposed-exception'; // not exported: only tool objects are
+// A proposal is known by its label or, if labelling failed, by its title prefix.
+const PROPOSED_TITLE = /^proposed exception\b/i;
+const pageStatus = (status, labels, title = '') =>
+  status !== 'current'
+    ? status
+    : labels.some((l) => SUPERSEDED_LABELS.includes(l.toLowerCase()))
+      ? 'superseded'
+      : labels.some((l) => l.toLowerCase() === PROPOSED_LABEL) || PROPOSED_TITLE.test(title)
+        ? 'proposed'
+        : 'current';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const paragraphs = (text) =>
@@ -58,7 +69,8 @@ export const searchDecisions = {
   ),
   async run({ text, spaceKey, limit = 10 }, ctx) {
     const words = norm(text).replace(/["\\]/g, ' ');
-    const cql = `type = page AND text ~ "${words}"${spaceKey ? ` AND space = "${spaceKey.replace(/["\\]/g, '')}"` : ''}`;
+    // Proposed exceptions restate the decision they argue against, so they are left out (#57).
+    const cql = `type = page AND text ~ "${words}" AND label != "${PROPOSED_LABEL}" AND title !~ "Proposed exception"${spaceKey ? ` AND space = "${spaceKey.replace(/["\\]/g, '')}"` : ''}`;
     const res = await confluence(ctx.asApp(), route`/wiki/rest/api/search?cql=${cql}&limit=${Math.min(limit * 3, 50)}`);
     const found = (res.results ?? []).filter((r) => r.content?.id);
     const allowed = found.filter((r) => pageAllowed(ctx, r.content.id));
@@ -93,7 +105,7 @@ export const getDecisionPage = {
       cite: ctx.cite(String(p.id)),
       pageId: String(p.id),
       title: p.title,
-      status: pageStatus(p.status, labels),
+      status: pageStatus(p.status, labels, p.title),
       labels,
       spaceId: p.spaceId,
       ownerAccountId: p.ownerId ?? p.authorId ?? null,
@@ -213,7 +225,7 @@ export const addComment = {
 export const createDecisionDraft = {
   name: 'create_decision_draft',
   description:
-    'Create an unpublished draft page that proposes superseding a decision, as a child of the decision page. Sections: context, the conflicting need, options, consequences. A person edits and publishes it; nothing changes until they do.',
+    'Create a page that proposes an exception to a decision, as a child of the decision page, titled "Proposed exception: ..." and marked as proposed, not accepted. Sections: context, the conflicting need, options, consequences. The decision owner edits it and accepts or rejects it; the decision does not change until they do.',
   effect: 'write',
   schema: obj(
     {
@@ -231,21 +243,37 @@ export const createDecisionDraft = {
     inRunScope(ctx, { key: issueKey, pageId });
     const client = ctx.asApp();
     const parent = await confluence(client, route`/wiki/api/v2/pages/${pageId}`);
+    // #57: a Confluence draft is private to its creator (the app), so nobody could open it. The page
+    // is published instead, plainly marked as a proposal and labelled so the agent never treats it
+    // as a decision.
+    // The work item key keeps titles unique per space: two items asking against one decision
+    // would otherwise collide, and Confluence refuses a second published page with the same title.
+    const pageTitle = `Proposed exception (${issueKey}): ${title.replace(PROPOSED_TITLE, '').replace(/^[\s:(]*[A-Z][A-Z0-9_]+-\d+\)?:?\s*/, '')}`.slice(0, 255);
     const storage = [
-      `<p><em>Draft proposed by Decision Drift Guard for ${esc(issueKey)}. Edit before publishing.</em></p>`,
+      `<p><strong>Status: proposed, not accepted.</strong> <em>Decision Drift Guard wrote this for ${esc(issueKey)}. The decision owner edits it, then accepts or rejects it. Until then the decision above still applies.</em></p>`,
       `<h2>Context</h2>${paragraphs(context)}`,
       `<h2>The conflicting need</h2>${paragraphs(need)}`,
       `<h2>Options</h2>${paragraphs(options)}`,
       `<h2>Consequences</h2>${paragraphs(consequences)}`,
     ].join('');
     const { draftId, editUrl } = await once(ctx, issueKey, 'draft', async () => {
+      // A crash after the create but before `once` saved it leaves the page behind; a retry then
+      // gets 400 for the same title, so it takes over that page instead.
       const p = await confluence(client, route`/wiki/api/v2/pages`, {
-        body: { spaceId: parent.spaceId, status: 'draft', title, parentId: String(pageId), body: { representation: 'storage', value: storage } },
+        body: { spaceId: parent.spaceId, status: 'current', title: pageTitle, parentId: String(pageId), body: { representation: 'storage', value: storage } },
+      }).catch(async (e) => {
+        if (e.status !== 400) throw e;
+        const found = (await confluence(client, route`/wiki/api/v2/pages?space-id=${parent.spaceId}&title=${pageTitle}`)).results?.[0];
+        if (!found || String(found.parentId) !== String(pageId)) throw e;
+        return found;
       });
       const base = p._links?.base ?? '';
-      return { draftId: String(p.id), editUrl: base + (p._links?.editui ?? p._links?.webui ?? '') };
+      return { draftId: String(p.id), editUrl: base + (p._links?.webui ?? p._links?.editui ?? '') };
     });
-    const back = await confluence(client, route`/wiki/api/v2/pages/${draftId}?get-draft=true`);
+    // The label is what keeps the agent from reading the proposal as a decision; set it every time
+    // (safe to repeat), before the read-back.
+    await confluence(client, route`/wiki/rest/api/content/${draftId}/label`, { body: [{ prefix: 'global', name: PROPOSED_LABEL }] });
+    const back = await confluence(client, route`/wiki/api/v2/pages/${draftId}?include-labels=true`);
     try {
       await hooks.draftCreated({ issueKey, pageId: draftId, url: editUrl, title: back.title ?? title }, ctx.input);
     } catch (e) {
@@ -255,7 +283,7 @@ export const createDecisionDraft = {
       cite: ctx.cite(draftId),
       pageId: draftId,
       editUrl,
-      readBack: { title: back.title, status: back.status, parentId: String(back.parentId ?? '') },
+      readBack: { title: back.title, status: back.status, parentId: String(back.parentId ?? ''), labels: (back.labels?.results ?? []).map((l) => l.name) },
     };
   },
 };

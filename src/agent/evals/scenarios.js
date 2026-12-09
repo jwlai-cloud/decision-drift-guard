@@ -47,7 +47,7 @@ const writes = {
   add_comment: ({ key, text }, ctx) => ({ cite: ctx.cite(key), commentId: '501', readBack: text, reused: false }),
   create_decision_draft: ({ pageId, title }, ctx) => {
     only(pageId === '7', `a draft under page ${pageId}`);
-    return { cite: ctx.cite('90'), pageId: '90', editUrl: 'https://example.test/wiki/edit/90', readBack: { title, status: 'draft', parentId: pageId }, reused: false };
+    return { cite: ctx.cite('90'), pageId: '90', editUrl: 'https://example.test/wiki/spaces/S/pages/90', readBack: { title: `Proposed exception (DDGD-8): ${title}`, status: 'current', parentId: pageId, labels: ['proposed-exception'] }, reused: false };
   },
   assign_work_item: ({ key, accountId }, ctx) => {
     only(ctx.input?.guardrailId && ctx.input?.pageId, 'assigning outside an exception run'); // same rule as the real tool
