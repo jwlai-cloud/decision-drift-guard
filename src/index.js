@@ -52,6 +52,13 @@ resolver.define('startExtract', async ({ context }) => {
 
 resolver.define('getJob', async ({ payload }) => (await getJob(String(payload.jobId))) ?? { status: 'pending' });
 
+// -> 'ok' | 'denied' | 'missing' | 'error'
+const projectRight = (projectKey) =>
+  assertCanEditProject(asUser(), projectKey).then(
+    () => 'ok',
+    (e) => (e.denied ? 'denied' : e.status === 404 ? 'missing' : 'error'),
+  );
+
 resolver.define('saveGuardrails', async ({ payload, context }) => {
   const pageId = context.extension?.content?.id;
   if (!pageId) throw new Error('No page in context.');
@@ -70,9 +77,11 @@ resolver.define('saveGuardrails', async ({ payload, context }) => {
       continue;
     }
     // #51: and only on projects where they can edit work items, checked once per project.
-    if (!projectOk.has(g.projectKey)) projectOk.set(g.projectKey, await assertCanEditProject(asUser(), g.projectKey).then(() => true, () => false));
-    if (!projectOk.get(g.projectKey)) {
-      rejected.push(`${g.text} (you can't edit work items in project ${g.projectKey})`);
+    if (!projectOk.has(g.projectKey)) projectOk.set(g.projectKey, await projectRight(g.projectKey));
+    const right = projectOk.get(g.projectKey);
+    if (right !== 'ok') {
+      if (right === 'error') projectOk.delete(g.projectKey); // a failed check is retried, not cached
+      rejected.push(`${g.text} (${right === 'denied' ? `you can't edit work items in project ${g.projectKey}` : right === 'missing' ? `project ${g.projectKey} not found` : `could not check your rights on ${g.projectKey}; try again`})`);
       continue;
     }
     try {
@@ -89,6 +98,9 @@ resolver.define('retireGuardrail', async ({ payload, context }) => {
   const pageId = context.extension?.content?.id;
   if (!pageId) throw new Error('No page in context.');
   await assertCanEditPage(asUser(), pageId, 'retire its guardrails'); // #51
+  // Retiring removes a rule from a project's checks, so it needs the same project right as saving.
+  const g = (await guardrailsForPage(pageId)).find((x) => x.id === String(payload.id));
+  if (g?.projectKey) await assertCanEditProject(asUser(), g.projectKey);
   await retireGuardrail(String(payload.id), pageId);
   return guardrailsForPage(pageId);
 });
@@ -230,7 +242,15 @@ export const rovoGetDecisionPage = rovoAction(tools.getDecisionPage, asUser);
 // ---------- Demo data ----------
 
 resolver.define('demoPage', () => demoPage());
-resolver.define('demoProject', ({ payload, context }) => demoProject({ pageId: String(payload.pageId), accountId: context.accountId }));
+// #51: the demo writes guardrails from the page the client names, so the same checks apply:
+// edit rights on that page, and on DDGD when it already exists (a new one is the person's own).
+resolver.define('demoProject', async ({ payload, context }) => {
+  const pageId = String(payload.pageId);
+  await assertCanEditPage(asUser(), pageId, 'load demo guardrails from it');
+  const right = await projectRight('DDGD');
+  if (right === 'denied' || right === 'error') throw new Error(right === 'denied' ? 'You need permission to edit work items in project DDGD to load demo data.' : 'Could not check your rights on project DDGD. Try again.');
+  return demoProject({ pageId, accountId: context.accountId });
+});
 resolver.define('demoIssue', ({ payload }) => demoIssue({ siteUrl: String(payload.siteUrl) }));
 
 export const handler = resolver.getDefinitions();
