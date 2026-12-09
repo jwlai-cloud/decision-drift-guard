@@ -22,7 +22,7 @@ import { reviewSweep } from './review/index.js';
 import { projectOverview } from './lib/overview.js';
 import { withException } from './lib/exception.js';
 import { isOpen, isAbandoned, STALE_CANCELLER } from './lib/runs.js';
-import { assertCanEditPage, assertCanEditProject, assertCanEditIssue } from './permissions.js';
+import { assertCanEditPage, assertCanEditProject, assertCanEditIssue, assertCanAddChildPage } from './permissions.js';
 import { allChecks, allExceptions, getException, getVerdict, allVerdicts } from './store.js';
 import { currentVerdict, agentConflicts } from './lib/verdict.js';
 
@@ -198,6 +198,7 @@ resolver.define('agentStart', async ({ payload, context }) => {
   if (mode === 'exception' && withException(check, await getException(issueId))?.exception) throw new Error('An exception was already requested for this conflict.');
   const guardrail = mode === 'exception' ? await getGuardrail(issue.projectKey, check.guardrailId) : undefined;
   if (mode === 'exception' && !guardrail?.pageId) throw new Error('The guardrail this conflict comes from no longer exists. Check the work item again first.');
+  if (mode === 'exception') await assertCanAddChildPage(asUser(), guardrail.pageId); // #56: the draft is written as the app
   // The person is present here, so this search runs with their own rights (ADR 0009).
   const allowedPages = await buildAllowlist(asUser(), (await guardrailsForProject(issue.projectKey)).map((g) => g.pageId));
   if (guardrail && !allowedPages.includes(String(guardrail.pageId))) throw new Error('You cannot open the decision page this conflict comes from.');

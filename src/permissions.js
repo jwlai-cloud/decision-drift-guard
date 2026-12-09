@@ -6,6 +6,12 @@ const ops = (p) => (Array.isArray(p.operations?.results) ? p.operations.results 
 
 const denied = (message) => Object.assign(new Error(message), { denied: true });
 
+// #56: the agent drafts an exception as a child page with the app's rights, so the person must be
+// able to add a page under the decision page themselves ("create" on "page" in its operations).
+export async function assertCanAddChildPage(client, pageId) {
+  return assertPageOperation(client, pageId, 'create', 'add a page under it, which an exception draft is');
+}
+
 export async function assertCanEditPage(client, pageId, what = 'change its guardrails') {
   let p;
   try {
@@ -16,6 +22,17 @@ export async function assertCanEditPage(client, pageId, what = 'change its guard
     throw e;
   }
   if (!ops(p).some((o) => o.operation === 'update' && (o.targetType ?? 'page') === 'page')) throw denied(`You need permission to edit this page to ${what}.`);
+}
+
+async function assertPageOperation(client, pageId, operation, what) {
+  let p;
+  try {
+    p = await confluence(client, route`/wiki/api/v2/pages/${pageId}?include-operations=true`);
+  } catch (e) {
+    if ([403, 404].includes(e.status)) throw denied(`You need permission to ${what} on the decision page.`);
+    throw e;
+  }
+  if (!ops(p).some((o) => o.operation === operation && o.targetType === 'page')) throw denied(`You need permission to ${what} on the decision page.`);
 }
 
 // Guardrails shape every check on a project's work items, so the person must be able to edit work

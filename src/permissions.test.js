@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { assertCanEditPage, assertCanEditProject, assertCanEditIssue } from './permissions.js';
+import { assertCanEditPage, assertCanEditProject, assertCanEditIssue, assertCanAddChildPage } from './permissions.js';
 
 // Fake client: one canned JSON reply (or HTTP status) per product, recording the paths asked.
 const fake = (reply) => {
@@ -37,4 +37,11 @@ test('a project check tells a refusal from a missing project and from a failed c
   await assert.rejects(assertCanEditProject(fake({ permissions: { EDIT_ISSUES: { havePermission: false } } }), 'OPS'), (e) => e.denied === true);
   await assert.rejects(assertCanEditProject(fake({ status: 404 }), 'NOPE'), (e) => !e.denied && e.status === 404);
   await assert.rejects(assertCanEditProject(fake({ status: 429 }), 'OPS'), (e) => !e.denied && e.status === 429);
+});
+
+test('adding an exception draft needs "create" on the page itself, not just edit or a create of something else', async () => {
+  await assertCanAddChildPage(fake({ operations: { results: [{ operation: 'read', targetType: 'page' }, { operation: 'create', targetType: 'page' }] } }), '7');
+  await assert.rejects(assertCanAddChildPage(fake({ operations: [{ operation: 'update', targetType: 'page' }, { operation: 'create', targetType: 'comment' }] }), '7'), (e) => e.denied && /add a page under it/.test(e.message));
+  await assert.rejects(assertCanAddChildPage(fake({ status: 403 }), '7'), (e) => e.denied);
+  await assert.rejects(assertCanAddChildPage(fake({ status: 503 }), '7'), (e) => !e.denied && e.status === 503);
 });
