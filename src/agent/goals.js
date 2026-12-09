@@ -6,7 +6,7 @@ export function agentGoal(mode, issue, guardrail) {
   if (mode === 'exception') {
     if (!guardrail?.pageId) throw new Error('No conflicting decision to request an exception from.');
     // The page title is not in the goal: anyone who can edit the page controls it. The agent reads it with get_decision_page.
-    return `${item} conflicts with the decision page ${guardrail.pageId}. Request an exception: draft the superseding decision, assign ${issue.key} to the decision owner and notify them.`;
+    return `${item} conflicts with the decision page ${guardrail.pageId}. Request an exception: write a proposed exception page under the decision, assign ${issue.key} to the decision owner and notify them.`;
   }
   throw new Error(`Unknown agent mode: ${mode}`);
 }

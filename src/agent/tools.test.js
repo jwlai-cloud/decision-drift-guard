@@ -76,7 +76,7 @@ test('search_decisions builds CQL, strips quotes and cites page IDs', async () =
   const out = await searchDecisions.run({ text: 'Mongo "DB"', spaceKey: 'DDG' }, ctx);
   assert.deepEqual(out.results, [{ cite: 'c1:42', pageId: '42', title: 'ADR-012', space: 'Demo', excerpt: 'use Postgres' }]);
   const cql = decodeURIComponent(calls[0].path.split('cql=')[1].split('&')[0]);
-  assert.equal(cql, 'type = page AND text ~ "Mongo  DB " AND space = "DDG"');
+  assert.equal(cql, 'type = page AND text ~ "Mongo  DB " AND label != "proposed-exception" AND title !~ "Proposed exception" AND space = "DDG"');
 });
 
 test('get_decision_page returns text, owner and superseded status', async () => {
@@ -142,7 +142,7 @@ test('create_decision_draft publishes a labelled proposal page people can open, 
     'GET /wiki/api/v2/pages/7': { id: 7, spaceId: 's1' },
     'POST /wiki/api/v2/pages': { id: 9, _links: { base: 'https://x/wiki', webui: '/spaces/S/pages/9', editui: '/edit/9' } },
     'POST /wiki/rest/api/content/9/label': { results: [] },
-    'GET /wiki/api/v2/pages/9': { id: 9, title: 'Proposed exception: Supersede ADR-1', status: 'current', parentId: 7, labels: { results: [{ name: 'proposed-exception' }] } },
+    'GET /wiki/api/v2/pages/9': { id: 9, title: 'Proposed exception (DDGD-3): Supersede ADR-1', status: 'current', parentId: 7, labels: { results: [{ name: 'proposed-exception' }] } },
   });
   const out = await createDecisionDraft.run(
     { pageId: '7', issueKey: 'DDGD-3', title: 'Supersede ADR-1', context: 'a <b>', need: 'n', options: 'o1\n\no2', consequences: 'c' },
@@ -151,18 +151,45 @@ test('create_decision_draft publishes a labelled proposal page people can open, 
   const pagePosts = () => calls.filter((c) => c.method === 'POST' && c.path === '/wiki/api/v2/pages');
   const post = pagePosts()[0].body;
   assert.equal(post.status, 'current'); // a draft would be private to the app
-  assert.equal(post.title, 'Proposed exception: Supersede ADR-1');
+  assert.equal(post.title, 'Proposed exception (DDGD-3): Supersede ADR-1');
   assert.equal(post.spaceId, 's1');
   assert.equal(post.parentId, '7');
   assert.match(post.body.value, /Status: proposed, not accepted/);
   assert.match(post.body.value, /a &lt;b&gt;/);
   assert.match(post.body.value, /<p>o1<\/p><p>o2<\/p>/);
   assert.deepEqual(calls.find((c) => c.path.endsWith('/9/label')).body, [{ prefix: 'global', name: 'proposed-exception' }]);
-  assert.deepEqual(out.readBack, { title: 'Proposed exception: Supersede ADR-1', status: 'current', parentId: '7', labels: ['proposed-exception'] });
+  assert.deepEqual(out.readBack, { title: 'Proposed exception (DDGD-3): Supersede ADR-1', status: 'current', parentId: '7', labels: ['proposed-exception'] });
   assert.equal(out.editUrl, 'https://x/wiki/spaces/S/pages/9'); // the page itself, which people can open
   const retry = await createDecisionDraft.run({ pageId: '7', issueKey: 'DDGD-3', title: 'Proposed exception: Supersede ADR-1', context: 'a', need: 'n', options: 'o', consequences: 'c' }, ctx);
   assert.equal(retry.pageId, '9');
   assert.equal(pagePosts().length, 1); // created once
+  assert.equal(calls.filter((c) => c.path.endsWith('/9/label')).length, 2); // the label is set again on a retry
+});
+
+test('a retry after a crash takes over the page it made instead of failing on the duplicate title (#57)', async () => {
+  const routes = {
+    ...propertyRoutes('DDGD-3'),
+    'GET /wiki/api/v2/pages/7': { id: 7, spaceId: 's1' },
+    'POST /wiki/api/v2/pages': NOT_FOUND, // replaced below with a 400
+    'GET /wiki/api/v2/pages?space-id=s1': { results: [{ id: 9, parentId: 7, _links: { base: 'https://x/wiki', webui: '/spaces/S/pages/9' } }] },
+    'POST /wiki/rest/api/content/9/label': { results: [] },
+    'GET /wiki/api/v2/pages/9': { id: 9, title: 'Proposed exception (DDGD-3): x', status: 'current', parentId: 7 },
+  };
+  const { ctx, calls } = fakeCtx(routes);
+  const client = ctx.asApp();
+  const orig = client.requestConfluence;
+  client.requestConfluence = async (r, o = {}) => (o.method === 'POST' && r.value === '/wiki/api/v2/pages' ? { ok: false, status: 400, text: async () => 'title exists' } : orig(r, o));
+  const out = await createDecisionDraft.run({ pageId: '7', issueKey: 'DDGD-3', title: 'x', context: 'c', need: 'n', options: 'o', consequences: 'c' }, ctx);
+  assert.equal(out.pageId, '9');
+  assert.ok(calls.some((c) => c.path.startsWith('/wiki/api/v2/pages?space-id=s1&title=Proposed')));
+});
+
+test('a proposal reads as proposed by its title even when the label is missing (#57)', async () => {
+  const { ctx } = fakeCtx({
+    'GET /wiki/api/v2/pages/9/labels': { results: [] },
+    'GET /wiki/api/v2/pages/9': { id: 9, title: 'Proposed exception (DDGD-3): x', status: 'current', ownerId: 'o', body: { storage: { value: '<p>x</p>' } } },
+  });
+  assert.equal((await getDecisionPage.run({ pageId: '9' }, ctx)).status, 'proposed');
 });
 
 test('a proposed exception page never reads as a current decision (#57)', async () => {
@@ -256,14 +283,14 @@ test('create_decision_draft records the draft as the work item\'s exception, and
     'GET /wiki/api/v2/pages/7': { id: 7, spaceId: 's1' },
     'POST /wiki/api/v2/pages': { id: 9, _links: { base: 'https://x/wiki', editui: '/edit/9' } },
     'POST /wiki/rest/api/content/9/label': { results: [] },
-    'GET /wiki/api/v2/pages/9': { id: 9, title: 'Proposed exception: Supersede ADR-1', status: 'current', parentId: 7 },
+    'GET /wiki/api/v2/pages/9': { id: 9, title: 'Proposed exception (DDGD-3): Supersede ADR-1', status: 'current', parentId: 7 },
   });
   const args = { pageId: '7', issueKey: 'DDGD-3', title: 'Supersede ADR-1', context: 'c', need: 'n', options: 'o', consequences: 'c' };
   const before = hooks.draftCreated;
   try {
     hooks.draftCreated = async (d, input) => void seen.push({ ...d, input });
     await createDecisionDraft.run(args, fakeCtx(routes()).ctx);
-    assert.deepEqual(seen, [{ issueKey: 'DDGD-3', pageId: '9', url: 'https://x/wiki/edit/9', title: 'Proposed exception: Supersede ADR-1', input: {} }]);
+    assert.deepEqual(seen, [{ issueKey: 'DDGD-3', pageId: '9', url: 'https://x/wiki/edit/9', title: 'Proposed exception (DDGD-3): Supersede ADR-1', input: {} }]);
     hooks.draftCreated = async () => { throw new Error('kvs down'); };
     const out = await createDecisionDraft.run(args, fakeCtx(routes()).ctx);
     assert.equal(out.pageId, '9');

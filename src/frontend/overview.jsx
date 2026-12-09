@@ -82,10 +82,10 @@ const App = () => {
             <Link href={`${o.siteUrl}/browse/${e.issueKey}`}>{e.issueKey}</Link>
             {e.url ? (
               <Link href={e.url} openNewTab>
-                Draft decision page
+                Proposed exception page
               </Link>
             ) : (
-              <Text>Draft decision page</Text>
+              <Text>Proposed exception page</Text>
             )}
           </Inline>
         ))}
