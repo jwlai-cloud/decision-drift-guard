@@ -262,12 +262,18 @@ export const createDecisionDraft = {
 
 export const assignWorkItem = {
   name: 'assign_work_item',
-  description: 'Assign a Jira work item to a person, e.g. the decision owner who has to rule on an exception.',
+  description:
+    "Assign the work item to the owner of the decision page this exception is about, so they rule on it. Only in an exception run, and only to that page's owner (see get_decision_page).",
   effect: 'write',
   schema: obj({ key: KEY, accountId: ACCOUNT_ID }, ['key', 'accountId']),
   async run({ key, accountId }, ctx) {
     inRunScope(ctx, { key });
     const client = ctx.asApp();
+    // Rule, not model (#54): only an exception run assigns, and only to its decision page's owner.
+    const { guardrailId, pageId } = ctx.input ?? {};
+    if (!guardrailId || !pageId) throw new Error('Only an exception run may assign the work item.');
+    const page = await confluence(client, route`/wiki/api/v2/pages/${pageId}`);
+    if (accountId !== (page.ownerId ?? page.authorId)) throw new Error(`${accountId} is not the owner of page ${pageId}`);
     await jira(client, route`/rest/api/3/issue/${key}/assignee`, { method: 'PUT', body: { accountId } });
     const back = await jira(client, route`/rest/api/3/issue/${key}?fields=assignee`);
     return { cite: ctx.cite(key), key, readBack: { assigneeAccountId: back.fields.assignee?.accountId ?? null } };

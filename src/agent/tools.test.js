@@ -160,13 +160,32 @@ test('create_decision_draft makes an escaped draft child page in the same space'
   assert.equal(calls.filter((c) => c.method === 'POST').length, 1);
 });
 
-test('assign_work_item reads the assignee back', async () => {
-  const { ctx } = fakeCtx({
-    'PUT /rest/api/3/issue/DDGD-3/assignee': undefined,
-    'GET /rest/api/3/issue/DDGD-3': { fields: { assignee: { accountId: 'acc-1' } } },
-  });
+const assignRoutes = () => ({
+  'PUT /rest/api/3/issue/DDGD-3/assignee': undefined,
+  'GET /rest/api/3/issue/DDGD-3': { fields: { assignee: { accountId: 'acc-1' } } },
+  'GET /wiki/api/v2/pages/7': { id: 7, ownerId: 'acc-1', authorId: 'acc-9' },
+});
+const exceptionRun = { issueKey: 'DDGD-3', pageId: '7', guardrailId: 'g1' };
+
+test('assign_work_item assigns the decision page owner in an exception run, and reads it back', async () => {
+  const { ctx } = fakeCtx(assignRoutes());
+  ctx.input = exceptionRun;
   const out = await assignWorkItem.run({ key: 'DDGD-3', accountId: 'acc-1' }, ctx);
   assert.deepEqual(out.readBack, { assigneeAccountId: 'acc-1' });
+});
+
+test('assign_work_item refuses anyone but the page owner, and refuses in a check run, before writing', async () => {
+  for (const [input, accountId, err] of [
+    [exceptionRun, 'acc-9', /not the owner of page 7/], // the author, when an owner is set
+    [exceptionRun, 'acc-2', /not the owner/],
+    [{ issueKey: 'DDGD-3' }, 'acc-1', /Only an exception run/], // a check run
+    [{ issueKey: 'DDGD-3', pageId: '7' }, 'acc-1', /Only an exception run/],
+  ]) {
+    const { ctx, calls } = fakeCtx(assignRoutes());
+    ctx.input = input;
+    await assert.rejects(assignWorkItem.run({ key: 'DDGD-3', accountId }, ctx), err);
+    assert.equal(calls.some((c) => c.method === 'PUT'), false);
+  }
 });
 
 test('notify_decision_owner mentions only the page owner', async () => {

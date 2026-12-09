@@ -11,7 +11,7 @@ The Decision agent (hub ADR 0008) needs tools to find and read decisions, and to
 
 - Eight tools in `src/agent/tools.js`, as plain objects in the contract's shape. They move onto the runtime when it is vendored.
   - Read: `search_decisions` (CQL), `get_decision_page`, `list_guardrails`, `get_work_item` (with its last 10 changes).
-  - Write: `add_comment`, `create_decision_draft` (an unpublished child page), `assign_work_item`.
+  - Write: `add_comment`, `create_decision_draft` (an unpublished child page), `assign_work_item` (exception runs only, and only to the decision page owner, #54).
   - Irreversible: `notify_decision_owner` (an @mention, which sends a notification).
 - A decision is **superseded** when its page has the label `superseded` or `decision-superseded`. Labels are visible, editable by anyone with page access, and searchable with CQL. We didn't use page properties, which need a macro, or titles, which people rename.
 - **No duplicate writes on retry:** before a comment or draft, the tool looks for a Jira issue property on the work item named after the run's idempotency key. If it's there, the tool returns what was written before. If not, it writes and then stores the property. This is check-then-write, so two copies of one step running at the same time could both write. The runtime only re-runs a step after a crash.
