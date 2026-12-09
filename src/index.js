@@ -1,6 +1,6 @@
 import Resolver from '@forge/resolver';
 import { randomUUID } from 'node:crypto';
-import { asApp, asUser, route, jira, getIssue, getPage, createPage } from './atlassian.js';
+import { asApp, asUser, route, jira, getIssue, getPage } from './atlassian.js';
 import { timelineRows } from '@codegeist/agent';
 import { agent } from './agent/index.js';
 import { agentGoal } from './agent/goals.js';
@@ -20,10 +20,10 @@ import { reviewState, reviewDecide } from './review/index.js';
 export { onPageEvent, reviewStep } from './review/index.js';
 import { reviewSweep } from './review/index.js';
 import { projectOverview } from './lib/overview.js';
-import { allChecks } from './store.js';
+import { withException } from './lib/exception.js';
+import { allChecks, allExceptions, getException } from './store.js';
 
 const resolver = new Resolver();
-const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const STALE_MS = 90_000;
 
 // ---------- Confluence: Create guardrails ----------
@@ -95,7 +95,7 @@ async function panelState(issueId, { force = false } = {}) {
     await enqueue({ type: 'check', issueId: state.issue.id });
   }
   const guardrail = check.guardrailId ? state.guardrails.find((g) => g.id === check.guardrailId) ?? (await getGuardrail(state.issue.projectKey, check.guardrailId)) : undefined;
-  return { check, guardrail, guardrailsInScope: state.guardrails.length };
+  return { check: withException(check, await getException(state.issue.id)), guardrail, guardrailsInScope: state.guardrails.length };
 }
 
 const issueIdOf = (context) => {
@@ -120,34 +120,7 @@ resolver.define('dismiss', async ({ payload, context }) => {
   return panelState(issueId);
 });
 
-resolver.define('requestException', async ({ context }) => {
-  const issueId = issueIdOf(context);
-  const check = await getCheck(issueId);
-  if (check?.status !== 'conflict') throw new Error('No open conflict.');
-  if (check.exception) return panelState(issueId);
-  const guardrail = await getGuardrail(check.projectKey, check.guardrailId);
-  if (!guardrail) throw new Error('Guardrail not found.');
-  const decision = await getPage(asUser(), guardrail.pageId);
-  const issueUrl = `${decision.siteUrl}/browse/${check.issueKey}`;
-  const title = `Exception request: ${check.issueKey} vs ${decision.title}`.slice(0, 250);
-  const storage = [
-    `<p><strong>Status:</strong> Draft exception request. If accepted, this page supersedes the decision below for the work named here.</p>`,
-    `<h2>Decision</h2>`,
-    `<p><a href="${esc(decision.url)}">${esc(decision.title)}</a></p>`,
-    `<p><strong>Guardrail:</strong> ${esc(guardrail.text)}</p>`,
-    `<blockquote><p>${esc(guardrail.quote)}</p></blockquote>`,
-    `<h2>Work that conflicts</h2>`,
-    `<p><a href="${esc(issueUrl)}">${esc(check.issueKey)}</a></p>`,
-    `<blockquote><p>${esc(check.issueQuote)}</p></blockquote>`,
-    check.reason ? `<p>${esc(check.reason)}</p>` : '',
-    `<h2>Why an exception is needed</h2><p>(Fill in.)</p>`,
-    `<h2>What changes in the decision</h2><p>(Fill in: one-off exception, or the decision is replaced.)</p>`,
-    `<h2>Approver</h2><p>(Decision owner.)</p>`,
-  ].join('');
-  const draft = await createPage(asUser(), { spaceId: decision.spaceId, parentId: decision.id, title, storage, draft: true });
-  await setCheck(issueId, { ...check, exception: { pageId: draft.id, url: draft.editUrl, title } });
-  return panelState(issueId);
-});
+// The "(Fill in.)" template button is gone (#20): the agent drafts the exception, each step approved.
 
 // ---------- Jira: Decision agent runs on the issue panel ----------
 // The run ID is kept per work item on the server. The client never sends one, so a
@@ -185,13 +158,14 @@ resolver.define('agentStart', async ({ payload, context }) => {
   if (['queued', 'running', 'awaiting_approval'].includes(open?.status)) throw new Error('An agent run is still open on this work item. Finish it first.');
   const check = await getCheck(issueId);
   if (mode === 'exception' && check?.status !== 'conflict') throw new Error('There is no open conflict to request an exception for.');
+  if (mode === 'exception' && withException(check, await getException(issueId))?.exception) throw new Error('An exception was already requested for this conflict.');
   const guardrail = mode === 'exception' ? await getGuardrail(issue.projectKey, check.guardrailId) : undefined;
   // The person is present here, so this search runs with their own rights (ADR 0009).
   const allowedPages = await buildAllowlist(asUser(), (await guardrailsForProject(issue.projectKey)).map((g) => g.pageId));
   if (guardrail && !allowedPages.includes(String(guardrail.pageId))) throw new Error('You cannot open the decision page this conflict comes from.');
   const { runId, queued } = await agent.start({
     goal: agentGoal(mode, issue, guardrail),
-    input: { issueKey: issue.key, projectKey: issue.projectKey, allowedPages, ...(guardrail?.pageId && { pageId: String(guardrail.pageId) }) },
+    input: { issueKey: issue.key, projectKey: issue.projectKey, allowedPages, ...(guardrail?.pageId && { pageId: String(guardrail.pageId), guardrailId: guardrail.id }) },
     startedBy: context.accountId,
   });
   await kvs.set(runKey(issueId), runId);
@@ -231,7 +205,9 @@ resolver.define('projectOverview', async ({ context }) => {
     const res = await jira(asUser(), route`/rest/api/3/search/jql?jql=${jql}&maxResults=100&fields=status`);
     for (const i of res.issues ?? []) visible.set(i.key, { done: i.fields?.status?.statusCategory?.key === 'done' });
   }
-  return { ...projectOverview(projectKey, await guardrailsForProject(projectKey), checks, visible, { truncated: truncated || keys.length > 100 }), siteUrl: context.siteUrl ?? '' };
+  const exByKey = new Map((await allExceptions()).map((e) => [e.issueKey, e]));
+  const merged = checks.map((c) => withException(c, exByKey.get(c?.issueKey)));
+  return { ...projectOverview(projectKey, await guardrailsForProject(projectKey), merged, visible, { truncated: truncated || keys.length > 100 }), siteUrl: context.siteUrl ?? '' };
 });
 
 // ---------- Rovo: Decision Check agent and the "check against decisions" skill (#7, #19) ----------

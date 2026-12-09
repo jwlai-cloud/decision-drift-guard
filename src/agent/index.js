@@ -7,5 +7,18 @@ import { Queue } from '@forge/events';
 import api from '@forge/api';
 import { createAgent } from '@codegeist/agent';
 import { agentConfig } from './config.js';
+import { hooks } from './hooks.js';
+import { asApp, getIssue } from '../atlassian.js';
+import { setException } from '../store.js';
+import { exceptionRecord } from '../lib/exception.js';
+
+// The exception the agent drafted becomes the work item's exception request (#20), under its own
+// key: the panel and the project overview merge it in while the conflict is with that guardrail.
+hooks.draftCreated = async (draft, input) => {
+  const ex = exceptionRecord(input, draft);
+  if (!ex) return; // a check run, not an exception run
+  const issue = await getIssue(asApp(), draft.issueKey);
+  await setException(issue.id, ex);
+};
 
 export const agent = createAgent({ ...agentConfig, chat, kvs, api, queue: new Queue({ key: 'ddg-agent-steps' }) });
