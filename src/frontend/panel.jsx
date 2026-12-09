@@ -45,7 +45,8 @@ const App = () => {
   // Poll while the run is not finished. After an approval the run still says
   // "awaiting_approval" until its next step starts, so keep polling then too.
   const agentWorking = ['queued', 'running'].includes(agentView?.status);
-  const agentOpen = agentWorking || agentView?.status === 'awaiting_approval';
+  // Someone else's run left open for a day doesn't block: starting a new one cancels it (#53).
+  const agentOpen = (agentWorking || agentView?.status === 'awaiting_approval') && !agentView?.replaceable;
   // When a run finishes, read the panel again: a drafted exception shows as "Exception requested".
   const wasOpen = useRef(false);
   useEffect(() => {
@@ -192,10 +193,21 @@ const App = () => {
           <Button isDisabled={agentBusy || agentOpen} onClick={() => agentCall('agentStart', { mode: 'check' })}>
             Check with the agent
           </Button>
+          {agentOpen && agentView?.rows && (
+            <Button appearance="subtle" isDisabled={agentBusy} onClick={() => agentCall('agentCancel')}>
+              Cancel the agent run
+            </Button>
+          )}
           {agentWorking && <Spinner label="Agent working" />}
           {agentView?.waitingForQueue && <Text>Waiting for the queue. The run starts within about 10 minutes.</Text>}
         </Inline>
-        {agentView?.othersRun && <Text>Someone else's agent run is open on this work item.</Text>}
+        {agentView?.othersRun && (
+          <Text>
+            {agentView.replaceable
+              ? "Someone else's agent run has been open for over a day. Starting a new run cancels it."
+              : "Someone else's agent run is open on this work item. If nobody finishes it, you can replace it after a day."}
+          </Text>
+        )}
         {/* Forge returns {} for a null resolver result, so check for rows, not truthiness. */}
         {agentView?.rows && (
           <AgentTimeline

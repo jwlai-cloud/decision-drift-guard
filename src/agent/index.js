@@ -1,5 +1,6 @@
 // The Decision agent on the shared runtime. No `policy`: every write waits for a person.
-// No `canApprove`: only the person who started a run may approve, reject or cancel it.
+// `canApprove`: only the person who started a run may approve, reject or cancel it. The app may
+// also cancel a run left open for a day (#53), so it can't block the work item forever.
 // The resolvers also check that person can edit the work item (ADR 0009).
 import { chat } from '@forge/llm';
 import { kvs } from '@forge/kvs';
@@ -11,6 +12,7 @@ import { hooks } from './hooks.js';
 import { asApp, getIssue } from '../atlassian.js';
 import { setException } from '../store.js';
 import { exceptionRecord } from '../lib/exception.js';
+import { mayDecide } from '../lib/runs.js';
 
 // The exception the agent drafted becomes the work item's exception request (#20), under its own
 // key: the panel and the project overview merge it in while the conflict is with that guardrail.
@@ -21,4 +23,4 @@ hooks.draftCreated = async (draft, input) => {
   await setException(issue.id, ex);
 };
 
-export const agent = createAgent({ ...agentConfig, chat, kvs, api, queue: new Queue({ key: 'ddg-agent-steps' }) });
+export const agent = createAgent({ ...agentConfig, canApprove: (args) => mayDecide(args), chat, kvs, api, queue: new Queue({ key: 'ddg-agent-steps' }) });
