@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import ForgeReconciler, { Text, Stack, Inline, Button, Link, SectionMessage, Spinner, TextArea, Heading, Lozenge, Em } from '@forge/react';
 import { invoke } from '@forge/bridge';
 import { AgentTimeline } from '@codegeist/agent/timeline.jsx';
@@ -46,6 +46,12 @@ const App = () => {
   // "awaiting_approval" until its next step starts, so keep polling then too.
   const agentWorking = ['queued', 'running'].includes(agentView?.status);
   const agentOpen = agentWorking || agentView?.status === 'awaiting_approval';
+  // When a run finishes, read the panel again: a drafted exception shows as "Exception requested".
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    if (wasOpen.current && !agentOpen) run('getPanel');
+    wasOpen.current = agentOpen;
+  }, [agentOpen]);
   useEffect(() => {
     if (!agentOpen) return undefined;
     const timer = setInterval(() => invoke('agentRun').then(setAgentView).catch(() => {}), 4000);
@@ -158,8 +164,8 @@ const App = () => {
                   I changed the work: check again
                 </Button>
                 {!check.exception && (
-                  <Button isDisabled={busy} onClick={() => run('requestException')}>
-                    Request exception
+                  <Button isDisabled={busy || agentBusy || agentOpen} onClick={() => agentCall('agentStart', { mode: 'exception' })}>
+                    Draft an exception with the agent
                   </Button>
                 )}
                 <Button isDisabled={busy} onClick={() => setDismissing(true)}>
@@ -186,11 +192,6 @@ const App = () => {
           <Button isDisabled={agentBusy || agentOpen} onClick={() => agentCall('agentStart', { mode: 'check' })}>
             Check with the agent
           </Button>
-          {check?.status === 'conflict' && (
-            <Button isDisabled={agentBusy || agentOpen} onClick={() => agentCall('agentStart', { mode: 'exception' })}>
-              Draft an exception with the agent
-            </Button>
-          )}
           {agentWorking && <Spinner label="Agent working" />}
           {agentView?.waitingForQueue && <Text>Waiting for the queue. The run starts within about 10 minutes.</Text>}
         </Inline>

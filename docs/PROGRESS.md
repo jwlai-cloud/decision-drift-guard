@@ -11,6 +11,34 @@ Newest first. History before 12 Nov is in the hub's `docs/PROGRESS.md`.
   - Cut: the overview's "unused for 90 days" list, and both Could items (Confluence spec checks, a blocking workflow validator). None is needed for the demo moment, and each could fail on a judge's site.
   - PRD updated; there are no open issues for the cut items.
 
+## 2026-12-09 (exception flow)
+
+**Done**
+- #20: the panel's "Request exception" button, which made a page full of "(Fill in.)", is gone. The second way out is now "Draft an exception with the agent":
+  - The agent drafts context, the conflicting need, options and consequences from the work item and the decision.
+  - It then assigns and notifies the owner, each step approved and read back.
+  - A successful draft is recorded as the work item's exception (`src/agent/hooks.js`), so the panel and the project overview show it.
+  - The end-to-end run was done on 12 Nov (draft 4685825, DDGD-3).
+- Checked on dev (6.5.0, combined with PR 47): the panel's three ways out are "I changed the work", "Draft an exception with the agent" and "Not a conflict". No paid run.
+
+## 2026-12-09
+
+**Done**
+- #10: "Load demo data" now sets up every check a judge should see:
+  - three decision pages: ADR-012 (current, two guardrails), ADR-007 (labelled superseded) and ADR-015 (current, no guardrail)
+  - three work items, one per check, in a fixed order (DDGD-1 to 3 on an empty site)
+  - Loading again creates nothing twice. The home page lists the items, and the Rovo starters name them.
+  - README judge steps cover the panel agent, Rovo, Review guardrails and the project overview.
+  - `app.rovo` metadata is added; it is required with `rovo:skill` from 5 Jan 2027.
+  - Adds `write:label:confluence` (major version 6.0.0).
+- Checked on the dev site (6.1.0, daily cap 0 while loading, so no model calls):
+  - The load reused DDGD-1, created DDGD-7 and DDGD-8, and a second load created nothing new.
+  - ADR-007 has the `adr` and `superseded` labels.
+- #19 checked in Rovo chat (Decision Check, free):
+  - DDGD-7 (cron job): "Conflicts with ADR-015", quoting both sides, with no guardrail involved.
+  - DDGD-8 (catalogue to Postgres): "No conflict".
+  - "Is DDGD-8 blocked by ADR-007?": "No conflict, ADR-007 (10911745) is superseded, replaced by ADR-012".
+
 ## 2026-11-18 (runtime fe4f472)
 
 **Done**

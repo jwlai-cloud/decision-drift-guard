@@ -5,6 +5,7 @@
 import { route } from '@forge/api';
 import { jira, confluence, readProjectGuardrails } from '../atlassian.js';
 import { pageAllowed } from './allowlist.js';
+import { hooks } from './hooks.js';
 import { storageToText, adfToText, issueText, norm } from '../lib/text.js';
 
 const MAX_TEXT = 6000; // the runtime cuts results over 8 KB; leave room for the other fields
@@ -244,6 +245,11 @@ export const createDecisionDraft = {
       return { draftId: String(p.id), editUrl: base + (p._links?.editui ?? p._links?.webui ?? '') };
     });
     const back = await confluence(client, route`/wiki/api/v2/pages/${draftId}?get-draft=true`);
+    try {
+      await hooks.draftCreated({ issueKey, pageId: draftId, url: editUrl, title: back.title ?? title }, ctx.input);
+    } catch (e) {
+      ctx.log?.(`could not record the exception on ${issueKey}: ${e.message}`); // bookkeeping never fails the write
+    }
     return {
       cite: ctx.cite(draftId),
       pageId: draftId,
