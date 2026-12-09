@@ -17,6 +17,19 @@ Your decisions, checked on every change. See `docs/PRD.md` and `docs/adr/`.
 
 Loading demo data again is safe: it creates nothing twice.
 
+## Turn AI off
+
+Set the daily model-call cap to 0 and redeploy. No code change:
+
+```bash
+forge variables set -e production DDG_DAILY_CAP 0
+forge deploy -e production
+```
+
+- Every model path reads this one cap: the check on each work item change, guardrail extraction, the Decision agent and the review agent. At 0 none of them calls a model.
+- Work items show "Not checked yet" instead of a result, and agent runs stop with "daily cap of 0 model calls reached". Confirmed guardrails, rulings, exceptions and the overview keep working.
+- To turn AI back on, unset the variable (`forge variables unset -e production DDG_DAILY_CAP`) and redeploy. The default cap is 50 calls per install per day.
+
 ## Develop
 
 Forge CLI 15 needs Node 22.23.4 or newer.

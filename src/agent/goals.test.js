@@ -23,3 +23,10 @@ test('capFromEnv: whole numbers only, otherwise 50', () => {
   assert.equal(capFromEnv('0'), 0);
   for (const v of [undefined, '', 'abc', '-1', '2.5']) assert.equal(capFromEnv(v), 50);
 });
+
+test('AI off: every model path reads the one DDG_DAILY_CAP switch (#58)', async () => {
+  const { readFile } = await import('node:fs/promises');
+  for (const f of ['src/jobs.js', 'src/agent/config.js', 'src/review/agent.js']) {
+    assert.match(await readFile(f, 'utf8'), /capFromEnv\(process\.env\.DDG_DAILY_CAP\)/, `${f} must take its cap from DDG_DAILY_CAP`);
+  }
+});
