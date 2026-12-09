@@ -190,8 +190,7 @@ resolver.define('agentStart', async ({ payload, context }) => {
   const mode = String(payload.mode);
   const openId = await kvs.get(runKey(issueId));
   const open = openId && (await agent.get(openId));
-  if (isAbandoned(open)) await agent.cancel(openId, { accountId: STALE_CANCELLER }); // #53
-  else if (isOpen(open)) throw new Error('An agent run is still open on this work item. Finish or cancel it first; a run left open for a day can be replaced.');
+  if (isOpen(open) && !isAbandoned(open)) throw new Error('An agent run is still open on this work item. Finish or cancel it first; a run left open for a day can be replaced.');
   const check = await getCheck(issueId);
   if (mode === 'exception' && check?.status !== 'conflict') throw new Error('There is no open conflict to request an exception for.');
   if (mode === 'exception' && withException(check, await getException(issueId))?.exception) throw new Error('An exception was already requested for this conflict.');
@@ -199,6 +198,14 @@ resolver.define('agentStart', async ({ payload, context }) => {
   // The person is present here, so this search runs with their own rights (ADR 0009).
   const allowedPages = await buildAllowlist(asUser(), (await guardrailsForProject(issue.projectKey)).map((g) => g.pageId));
   if (guardrail && !allowedPages.includes(String(guardrail.pageId))) throw new Error('You cannot open the decision page this conflict comes from.');
+  // #53: only now, after every check passed, replace a run left open for a day. If it moved or
+  // finished meanwhile, the runtime refuses: read it again and refuse only if it's still open.
+  if (isAbandoned(open)) {
+    await agent.cancel(openId, { accountId: STALE_CANCELLER }).catch(async (e) => {
+      if (isOpen(await agent.get(openId))) throw new Error('Another agent run on this work item just moved. Try again in a moment.');
+      console.warn(`stale cancel skipped: ${e.message}`);
+    });
+  }
   const { runId, queued } = await agent.start({
     goal: agentGoal(mode, issue, guardrail),
     input: { issueKey: issue.key, projectKey: issue.projectKey, allowedPages, ...(guardrail?.pageId && { pageId: String(guardrail.pageId), guardrailId: guardrail.id }) },
