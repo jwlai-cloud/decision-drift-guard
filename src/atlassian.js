@@ -51,6 +51,12 @@ export async function getPage(client, pageId) {
   };
 }
 
+// A page's web link, without fetching its body.
+export async function pageUrl(client, pageId) {
+  const p = await confluence(client, route`/wiki/api/v2/pages/${pageId}`);
+  return (p._links?.base ?? '') + (p._links?.webui ?? '');
+}
+
 // -> { id, url, editUrl }
 export async function createPage(client, { spaceId, parentId, title, storage, draft = false }) {
   const p = await confluence(client, route`/wiki/api/v2/pages`, {

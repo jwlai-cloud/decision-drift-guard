@@ -4,4 +4,6 @@ export const hooks = {
   // A decision draft was created for a work item: the panel and the overview show it as the
   // work item's exception request.
   draftCreated: async () => {},
+  // The agent recorded its verdict on a work item (#55).
+  verdictRecorded: async () => {},
 };
