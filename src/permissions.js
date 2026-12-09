@@ -7,9 +7,10 @@ const ops = (p) => (Array.isArray(p.operations?.results) ? p.operations.results 
 const denied = (message) => Object.assign(new Error(message), { denied: true });
 
 // #56: the agent drafts an exception as a child page with the app's rights, so the person must be
-// able to add a page under the decision page themselves ("create" on "page" in its operations).
+// able to add pages themselves. "create" on "page" in a page's operations is the space's "Add pages"
+// right as it applies to that page (Confluence has no separate per-parent right).
 export async function assertCanAddChildPage(client, pageId) {
-  return assertPageOperation(client, pageId, 'create', 'add a page under it, which an exception draft is');
+  return assertPageOperation(client, pageId, 'create', 'add pages in the decision page\'s space (an exception draft is one)');
 }
 
 export async function assertCanEditPage(client, pageId, what = 'change its guardrails') {
@@ -29,10 +30,10 @@ async function assertPageOperation(client, pageId, operation, what) {
   try {
     p = await confluence(client, route`/wiki/api/v2/pages/${pageId}?include-operations=true`);
   } catch (e) {
-    if ([403, 404].includes(e.status)) throw denied(`You need permission to ${what} on the decision page.`);
+    if ([403, 404].includes(e.status)) throw denied(`You need permission to ${what}.`);
     throw e;
   }
-  if (!ops(p).some((o) => o.operation === operation && o.targetType === 'page')) throw denied(`You need permission to ${what} on the decision page.`);
+  if (!ops(p).some((o) => o.operation === operation && (o.targetType ?? 'page') === 'page')) throw denied(`You need permission to ${what}.`);
 }
 
 // Guardrails shape every check on a project's work items, so the person must be able to edit work
@@ -48,4 +49,11 @@ export async function assertCanEditProject(client, projectKey) {
 export async function assertCanEditIssue(client, issueId, what = 'use the agent on it') {
   const res = await jira(client, route`/rest/api/3/mypermissions?issueId=${issueId}&permissions=EDIT_ISSUES`);
   if (!res.permissions?.EDIT_ISSUES?.havePermission) throw denied(`You need permission to edit this work item to ${what}.`);
+}
+
+// Several Jira rights on one work item, as the person, in one call.
+export async function assertIssuePermissions(client, issueId, permissions, what) {
+  const res = await jira(client, route`/rest/api/3/mypermissions?issueId=${issueId}&permissions=${permissions.join(',')}`);
+  const missing = permissions.filter((p) => !res.permissions?.[p]?.havePermission);
+  if (missing.length) throw denied(`You need permission to ${what} (missing: ${missing.join(', ')}).`);
 }

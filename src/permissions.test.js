@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { assertCanEditPage, assertCanEditProject, assertCanEditIssue, assertCanAddChildPage } from './permissions.js';
+import { assertCanEditPage, assertCanEditProject, assertCanEditIssue, assertCanAddChildPage, assertIssuePermissions } from './permissions.js';
 
 // Fake client: one canned JSON reply (or HTTP status) per product, recording the paths asked.
 const fake = (reply) => {
@@ -41,7 +41,19 @@ test('a project check tells a refusal from a missing project and from a failed c
 
 test('adding an exception draft needs "create" on the page itself, not just edit or a create of something else', async () => {
   await assertCanAddChildPage(fake({ operations: { results: [{ operation: 'read', targetType: 'page' }, { operation: 'create', targetType: 'page' }] } }), '7');
-  await assert.rejects(assertCanAddChildPage(fake({ operations: [{ operation: 'update', targetType: 'page' }, { operation: 'create', targetType: 'comment' }] }), '7'), (e) => e.denied && /add a page under it/.test(e.message));
+  await assert.rejects(assertCanAddChildPage(fake({ operations: [{ operation: 'update', targetType: 'page' }, { operation: 'create', targetType: 'comment' }] }), '7'), (e) => e.denied && e.message === "You need permission to add pages in the decision page's space (an exception draft is one).");
   await assert.rejects(assertCanAddChildPage(fake({ status: 403 }), '7'), (e) => e.denied);
+  await assert.rejects(assertCanAddChildPage(fake({ status: 404 }), '7'), (e) => e.denied);
+  await assertCanAddChildPage(fake({ operations: [{ operation: 'create' }] }), '7'); // no targetType: a page op
   await assert.rejects(assertCanAddChildPage(fake({ status: 503 }), '7'), (e) => !e.denied && e.status === 503);
+});
+
+test('several work item rights are checked in one call and the missing ones are named', async () => {
+  const both = fake({ permissions: { ASSIGN_ISSUES: { havePermission: true }, ADD_COMMENTS: { havePermission: true } } });
+  await assertIssuePermissions(both, '10001', ['ASSIGN_ISSUES', 'ADD_COMMENTS'], 'x');
+  assert.match(both.paths[0], /permissions=ASSIGN_ISSUES%2CADD_COMMENTS|permissions=ASSIGN_ISSUES,ADD_COMMENTS/);
+  await assert.rejects(
+    assertIssuePermissions(fake({ permissions: { ASSIGN_ISSUES: { havePermission: false }, ADD_COMMENTS: { havePermission: true } } }), '10001', ['ASSIGN_ISSUES', 'ADD_COMMENTS'], 'request an exception'),
+    (e) => e.denied && /request an exception \(missing: ASSIGN_ISSUES\)/.test(e.message),
+  );
 });
