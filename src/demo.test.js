@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { EXTRA_PAGES, DEMO_ISSUES } from './demo.js';
+import { EXTRA_PAGES, DEMO_ISSUES, ensurePage } from './demo.js';
 import { DECISION_LABELS } from './agent/allowlist.js';
 import { getDecisionPage } from './agent/tools.js';
 
@@ -31,4 +31,32 @@ test('the page-only case is not covered by any demo guardrail, so only ADR-015 c
   const quotes = [...src.matchAll(/quote: '([^']+)'/g)].map((m) => m[1].toLowerCase());
   for (const word of ['cron', 'job', 'scheduled']) assert.ok(quotes.every((q) => !q.includes(word)), word);
   assert.equal(/ADR-012/.test(DEMO_ISSUES[2].text), false); // the superseded case must not lean on ADR-012
+  assert.equal(/mongo/i.test(DEMO_ISSUES[2].text), false); // nor mention MongoDB, which the ADR-012 guardrail bans
+});
+
+// Fake Confluence client: routes by method and path prefix, records calls.
+const fakeConfluence = (routes) => {
+  const calls = [];
+  const requestConfluence = async (r, opts = {}) => {
+    const key = `${opts.method ?? (opts.body ? 'POST' : 'GET')} ${r.value}`;
+    calls.push(key);
+    const hit = Object.keys(routes).find((k) => key.startsWith(k));
+    const out = hit ? routes[hit] : { status: 404 };
+    if (out.status) return { ok: false, status: out.status, text: async () => 'error' };
+    return { ok: true, status: 200, text: async () => JSON.stringify(out) };
+  };
+  return { calls, requestConfluence };
+};
+
+test('ensurePage reuses an existing page and only warns when a label cannot be added', async () => {
+  const c = fakeConfluence({ 'GET /wiki/api/v2/pages?': { results: [{ id: 42 }] }, 'POST /wiki/rest/api/content/42/label': { status: 403 } });
+  const warnings = [];
+  assert.equal(await ensurePage(c, 's1', EXTRA_PAGES[0], warnings), '42');
+  assert.equal(c.calls.some((k) => k.startsWith('POST /wiki/api/v2/pages')), false); // nothing created
+  assert.match(warnings[0], /Could not label .*superseded.*treats it as current/);
+});
+
+test('ensurePage explains a failed create (usually a page with that title in the trash)', async () => {
+  const c = fakeConfluence({ 'GET /wiki/api/v2/pages?': { results: [] }, 'POST /wiki/api/v2/pages': { status: 400 } });
+  await assert.rejects(ensurePage(c, 's1', EXTRA_PAGES[1], []), /in the space's trash/);
 });

@@ -11,11 +11,11 @@ const App = () => {
     setError(null);
     setDone(null);
     try {
-      setStep('Creating the decision page…');
+      setStep('Creating the decision pages…');
       const page = await invoke('demoPage');
       setStep('Creating the Jira project and guardrails…');
       const project = await invoke('demoProject', { pageId: page.pageId });
-      setStep('Creating a work item that conflicts…');
+      setStep('Creating three work items…');
       const issue = await invoke('demoIssue', { siteUrl: page.siteUrl });
       setDone({ ...page, ...project, ...issue });
     } catch (e) {
@@ -66,7 +66,10 @@ const App = () => {
               {it.shows}
             </Text>
           ))}
-          <Text>In Rovo chat, pick the Decision Check agent and ask "Check {(done.items ?? [])[0]?.key ?? 'DDGD-1'} against our decisions".</Text>
+          <Text>In Rovo chat, pick the Decision Check agent and ask "Check {done.items?.[0]?.key ?? done.issueKey} against our decisions".</Text>
+          {(done.warnings ?? []).map((w) => (
+            <Text key={w}>Warning: {w}</Text>
+          ))}
           <Text>Then try your own: create a work item in project {done.projectKey} that adds MongoDB, or one that exposes a public endpoint.</Text>
         </SectionMessage>
       )}

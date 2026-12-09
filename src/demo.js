@@ -25,6 +25,7 @@ const PAGE_BODY = `
 <p>Every new service must publish its API through the shared API gateway. Services must not expose public endpoints directly.</p>
 <h2>Consequences</h2>
 <p>Document-shaped data goes into Postgres JSONB columns. A team that needs something else writes an exception request first.</p>
+<p>This decision replaces ADR-007, which kept catalogue data in MongoDB.</p>
 `.trim();
 
 // Two more decisions, so the agent and Rovo can show both checks: a superseded decision is never
@@ -66,10 +67,24 @@ const adf = (...paragraphs) => ({
 });
 
 // A page by title in the space, created once. Labels are added every time (adding one twice is a no-op).
-async function ensurePage(user, spaceId, { title, storage, labels }) {
+// A label that can't be added (no edit rights, or a site that hasn't accepted the label scope yet)
+// doesn't stop the load: the page still works, and the warning says what is missing.
+export async function ensurePage(user, spaceId, { title, storage, labels }, warnings = []) {
   const existing = (await confluence(user, route`/wiki/api/v2/pages?space-id=${spaceId}&title=${title}`)).results?.[0];
-  const id = existing ? String(existing.id) : (await createPage(user, { spaceId, title, storage })).id;
-  await confluence(user, route`/wiki/rest/api/content/${id}/label`, { body: labels.map((name) => ({ prefix: 'global', name })) });
+  let id = existing && String(existing.id);
+  if (!id) {
+    try {
+      id = (await createPage(user, { spaceId, title, storage })).id;
+    } catch (e) {
+      // Usually a page with this title is in the trash: the v2 lookup above only sees current pages.
+      throw new Error(`Could not create "${title}" (${e.status ?? e.message}). If a page with that title is in the space's trash, restore or purge it, then load demo data again.`);
+    }
+  }
+  try {
+    await confluence(user, route`/wiki/rest/api/content/${id}/label`, { body: labels.map((name) => ({ prefix: 'global', name })) });
+  } catch (e) {
+    warnings.push(`Could not label "${title}" as ${labels.join(', ')} (${e.status ?? 'error'}). ${labels.includes('superseded') ? 'Until it has the superseded label, the agent treats it as current.' : ''}`.trim());
+  }
   return id;
 }
 
@@ -86,10 +101,11 @@ export async function demoPage() {
       if (!space) throw new Error('No Confluence space found. Create any space, then load demo data again.');
     }
   }
-  const pageId = await ensurePage(user, space.id, { title: PAGE_TITLE, storage: PAGE_BODY, labels: ['adr'] });
-  for (const extra of EXTRA_PAGES) await ensurePage(user, space.id, extra);
+  const warnings = [];
+  const pageId = await ensurePage(user, space.id, { title: PAGE_TITLE, storage: PAGE_BODY, labels: ['adr'] }, warnings);
+  for (const extra of EXTRA_PAGES) await ensurePage(user, space.id, extra, warnings);
   const page = await getPage(user, pageId);
-  return { pageId: page.id, pageTitle: page.title, pageUrl: page.url, siteUrl: page.siteUrl };
+  return { pageId: page.id, pageTitle: page.title, pageUrl: page.url, siteUrl: page.siteUrl, warnings };
 }
 
 // Step 2: a Jira project and the confirmed guardrails scoped to it.
@@ -121,7 +137,9 @@ export async function demoProject({ pageId, accountId }) {
 }
 
 // Step 3: three work items, one per check, created once each (matched by summary). On an empty
-// site they are DDGD-1, DDGD-2 and DDGD-3, which the Rovo conversation starters name.
+// project they are DDGD-1, DDGD-2 and DDGD-3, which the Rovo conversation starters name.
+// ponytail: Jira's search index can lag a few seconds after a create, so a double click right
+// after a load may create a duplicate. Harmless for a demo.
 export const DEMO_ISSUES = [
   {
     summary: 'Add MongoDB as the session store for the checkout service',
@@ -135,7 +153,7 @@ export const DEMO_ISSUES = [
   },
   {
     summary: 'Move catalogue data from MongoDB to Postgres',
-    text: 'Migrate the catalogue collections out of MongoDB into Postgres tables.',
+    text: 'Migrate the catalogue collections into Postgres tables.',
     shows: 'goes against ADR-007, which is superseded, so no conflict',
   },
 ];
