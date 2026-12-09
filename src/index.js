@@ -21,6 +21,7 @@ export { onPageEvent, reviewStep } from './review/index.js';
 import { reviewSweep } from './review/index.js';
 import { projectOverview } from './lib/overview.js';
 import { withException } from './lib/exception.js';
+import { isOpen, isAbandoned, STALE_CANCELLER } from './lib/runs.js';
 import { assertCanEditPage, assertCanEditProject, assertCanEditIssue } from './permissions.js';
 import { allChecks, allExceptions, getException } from './store.js';
 
@@ -174,7 +175,7 @@ async function agentView(issueId, accountId) {
   if (!runId) return null;
   const run = await agent.get(runId);
   if (!run) return null;
-  if (run.startedBy !== accountId) return { status: run.status, rows: [], pending: [], othersRun: true };
+  if (run.startedBy !== accountId) return { status: run.status, rows: [], pending: [], othersRun: isOpen(run), replaceable: isAbandoned(run) };
   // queued false at start: Forge's queue refused the push; the sweep pushes it within about 10 minutes.
   const waitingForQueue = run.status === 'queued' && (await kvs.get(`agentqueued:${issueId}`)) === false;
   return { ...timelineRows(run, await agent.trace(runId)), answer: run.answer, waitingForQueue };
@@ -187,8 +188,9 @@ resolver.define('agentStart', async ({ payload, context }) => {
   await assertCanEdit(issueId);
   const issue = await getIssue(asApp(), issueId);
   const mode = String(payload.mode);
-  const open = await kvs.get(runKey(issueId)).then((id) => id && agent.get(id));
-  if (['queued', 'running', 'awaiting_approval'].includes(open?.status)) throw new Error('An agent run is still open on this work item. Finish it first.');
+  const openId = await kvs.get(runKey(issueId));
+  const open = openId && (await agent.get(openId));
+  if (isOpen(open) && !isAbandoned(open)) throw new Error('An agent run is still open on this work item. Finish or cancel it first; a run left open for a day can be replaced.');
   const check = await getCheck(issueId);
   if (mode === 'exception' && check?.status !== 'conflict') throw new Error('There is no open conflict to request an exception for.');
   if (mode === 'exception' && withException(check, await getException(issueId))?.exception) throw new Error('An exception was already requested for this conflict.');
@@ -196,6 +198,14 @@ resolver.define('agentStart', async ({ payload, context }) => {
   // The person is present here, so this search runs with their own rights (ADR 0009).
   const allowedPages = await buildAllowlist(asUser(), (await guardrailsForProject(issue.projectKey)).map((g) => g.pageId));
   if (guardrail && !allowedPages.includes(String(guardrail.pageId))) throw new Error('You cannot open the decision page this conflict comes from.');
+  // #53: only now, after every check passed, replace a run left open for a day. If it moved or
+  // finished meanwhile, the runtime refuses: read it again and refuse only if it's still open.
+  if (isAbandoned(open)) {
+    await agent.cancel(openId, { accountId: STALE_CANCELLER }).catch(async (e) => {
+      if (isOpen(await agent.get(openId))) throw new Error('Another agent run on this work item just moved. Try again in a moment.');
+      console.warn(`stale cancel skipped: ${e.message}`);
+    });
+  }
   const { runId, queued } = await agent.start({
     goal: agentGoal(mode, issue, guardrail),
     input: { issueKey: issue.key, projectKey: issue.projectKey, allowedPages, ...(guardrail?.pageId && { pageId: String(guardrail.pageId), guardrailId: guardrail.id }) },
@@ -203,6 +213,16 @@ resolver.define('agentStart', async ({ payload, context }) => {
   });
   await kvs.set(runKey(issueId), runId);
   await kvs.set(`agentqueued:${issueId}`, queued); // read by every agentView, so the note survives polling
+  return agentView(issueId, context.accountId);
+});
+
+// #53: the person who started a run can stop it, for example one left waiting for approval.
+resolver.define('agentCancel', async ({ context }) => {
+  const issueId = issueIdOf(context);
+  const runId = await kvs.get(runKey(issueId));
+  if (!runId) throw new Error('No agent run on this work item.');
+  await assertCanEdit(issueId, 'cancel the agent');
+  await agent.cancel(runId, { accountId: context.accountId }); // the runtime allows only the starter
   return agentView(issueId, context.accountId);
 });
 
