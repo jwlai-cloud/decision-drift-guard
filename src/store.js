@@ -132,6 +132,24 @@ export async function allChecks() {
   return { checks: out, truncated };
 }
 export const setCheck = (issueId, check) => kvs.set(`check:${issueId}`, check);
+export const getException = (issueId) => kvs.get(`exception:${issueId}`);
+export const setException = (issueId, ex) => kvs.set(`exception:${issueId}`, ex);
+
+// #20: every stored exception request, for the project overview (they carry issueKey).
+export async function allExceptions() {
+  const out = [];
+  let cursor;
+  for (let page = 0; page < 10; page++) {
+    let q = kvs.query().where('key', WhereConditions.beginsWith('exception:')).limit(100);
+    if (cursor) q = q.cursor(cursor);
+    const res = await q.getMany();
+    out.push(...res.results.map((r) => r.value));
+    cursor = res.nextCursor;
+    if (!cursor) break;
+  }
+  return out;
+}
+
 export const getJob = (jobId) => kvs.get(`job:${jobId}`);
 export const setJob = (jobId, job) => kvs.set(`job:${jobId}`, job);
 export { kvs };
