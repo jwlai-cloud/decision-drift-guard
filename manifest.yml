@@ -9,9 +9,9 @@ modules:
       description: Checks a Jira work item, or a plan in words, against your team's decisions in Confluence. Confirms each decision is still current and cites both sides.
       prompt: resource:agent-prompt;decision-check.txt
       conversationStarters:
-        - Check DDGD-3 against our decisions
-        - Does keeping cart sessions in MongoDB go against any decision?
-        - Which decisions apply to DDGD-10?
+        - Check DDGD-1 against our decisions
+        - Does DDGD-2 go against any decision?
+        - Is DDGD-3 blocked by ADR-007?
       actions:
         - get_work_item
         - list_guardrails
@@ -209,11 +209,21 @@ permissions:
     - read:page:confluence
     - read:confluence-content.summary
     - read:label:confluence
+    - write:label:confluence
     - search:confluence
     - write:page:confluence
     - read:space:confluence
     - write:space:confluence
 app:
+  # Required with rovo:skill from 5 Jan 2027. The tag prefixes skill names (ddg-check-against-decisions).
+  rovo:
+    tag: ddg
+    description: Checks Jira work against your team's decisions in Confluence and cites both sides
+    keywords:
+      - decisions
+      - adr
+      - guardrails
+      - conflicts
   runtime:
     name: nodejs22.x
   storage:

@@ -5,12 +5,17 @@ Your decisions, checked on every change. See `docs/PRD.md` and `docs/adr/`.
 ## Try it (judge steps)
 
 1. Install the app on Jira and on Confluence.
-2. In Confluence, open **Apps → Decision Drift Guard** and click **Load demo data**. You need to be a site admin.
-3. Open the linked work item. It has a comment from the app. Open the **Decision Drift Guard** panel from the apps button under the title.
-4. Create your own work item in project **DDGD** that adds MongoDB. A comment appears within about 10 seconds.
-5. In the panel, try **Request exception** (creates a draft page under the decision) or **Not a conflict**.
-6. On any decision page: **••• → Apps → Create guardrails**.
-7. In Rovo chat, pick the **Decision Check** agent and try "Check DDGD-3 against our decisions". The picker lists Decision Check twice (once per install); pick either, both answer the same.
+2. In Confluence, open **Apps → Decision Drift Guard** and click **Load demo data**. You need to be a site admin. It creates:
+   - three decision pages: ADR-012 (current, with two confirmed guardrails), ADR-007 (superseded) and ADR-015 (current, no guardrail)
+   - project **DDGD** with three work items, one per check: **DDGD-1** adds MongoDB (conflicts with a guardrail), **DDGD-2** exposes GraphQL (conflicts with ADR-015), **DDGD-3** moves catalogue data to Postgres (goes against ADR-007, which is superseded, so no conflict).
+3. Open **DDGD-1**. It has a comment from the app. Open the **Decision Drift Guard** panel from the apps button under the title.
+4. In the panel, try **Check with the agent**, then **Draft an exception with the agent**: each change waits for your approval and is read back.
+5. In Rovo chat, pick the **Decision Check** agent and click a starter, for example "Check DDGD-1 against our decisions". The picker lists Decision Check twice (once per install); pick either, both answer the same.
+6. Edit the ADR-012 page so a guardrail's sentence changes, then open **••• → Apps → Review guardrails**: the changed guardrail is marked "needs review" and the agent proposes keep, edit or retire.
+7. In Jira, open the **Decision Drift Guard** project page in DDGD for the overview of guardrails, open flags and exceptions.
+8. On any decision page: **••• → Apps → Create guardrails**.
+
+Loading demo data again is safe: it creates nothing twice.
 
 ## Develop
 

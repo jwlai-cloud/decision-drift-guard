@@ -27,6 +27,25 @@ const PAGE_BODY = `
 <p>Document-shaped data goes into Postgres JSONB columns. A team that needs something else writes an exception request first.</p>
 `.trim();
 
+// Two more decisions, so the agent and Rovo can show both checks: a superseded decision is never
+// a conflict, and a current decision with no confirmed guardrail still is.
+export const EXTRA_PAGES = [
+  {
+    title: 'ADR-007: Use MongoDB for catalogue data (demo data)',
+    labels: ['adr', 'superseded'],
+    storage: `<p><em>Demo data created by Decision Drift Guard. Safe to delete.</em></p>
+<h2>Status</h2><p>Superseded by ADR-012 in March 2026.</p>
+<h2>Decision</h2><p>Catalogue data is stored in MongoDB.</p>`,
+  },
+  {
+    title: 'ADR-015: REST for public APIs (demo data)',
+    labels: ['adr'],
+    storage: `<p><em>Demo data created by Decision Drift Guard. Safe to delete.</em></p>
+<h2>Status</h2><p>Accepted, April 2026.</p>
+<h2>Decision</h2><p>Public APIs are REST over HTTPS. GraphQL must not be exposed to external clients.</p>`,
+  },
+];
+
 const GUARDRAILS = [
   {
     id: 'demo-postgres',
@@ -46,7 +65,15 @@ const adf = (...paragraphs) => ({
   content: paragraphs.map((text) => ({ type: 'paragraph', content: [{ type: 'text', text }] })),
 });
 
-// Step 1: a space (or the first one we can use) and the decision page.
+// A page by title in the space, created once. Labels are added every time (adding one twice is a no-op).
+async function ensurePage(user, spaceId, { title, storage, labels }) {
+  const existing = (await confluence(user, route`/wiki/api/v2/pages?space-id=${spaceId}&title=${title}`)).results?.[0];
+  const id = existing ? String(existing.id) : (await createPage(user, { spaceId, title, storage })).id;
+  await confluence(user, route`/wiki/rest/api/content/${id}/label`, { body: labels.map((name) => ({ prefix: 'global', name })) });
+  return id;
+}
+
+// Step 1: a space (or the first one we can use) and the decision pages.
 export async function demoPage() {
   const user = asUser();
   let space = (await confluence(user, route`/wiki/api/v2/spaces?keys=${SPACE_KEY}`)).results?.[0];
@@ -59,8 +86,8 @@ export async function demoPage() {
       if (!space) throw new Error('No Confluence space found. Create any space, then load demo data again.');
     }
   }
-  const existing = (await confluence(user, route`/wiki/api/v2/pages?space-id=${space.id}&title=${PAGE_TITLE}`)).results?.[0];
-  const pageId = existing ? String(existing.id) : (await createPage(user, { spaceId: space.id, title: PAGE_TITLE, storage: PAGE_BODY })).id;
+  const pageId = await ensurePage(user, space.id, { title: PAGE_TITLE, storage: PAGE_BODY, labels: ['adr'] });
+  for (const extra of EXTRA_PAGES) await ensurePage(user, space.id, extra);
   const page = await getPage(user, pageId);
   return { pageId: page.id, pageTitle: page.title, pageUrl: page.url, siteUrl: page.siteUrl };
 }
@@ -93,22 +120,38 @@ export async function demoProject({ pageId, accountId }) {
   return { projectKey: PROJECT_KEY, guardrails: GUARDRAILS.length };
 }
 
-// Step 3: one work item that conflicts. It is checked for real, not seeded with a result.
+// Step 3: three work items, one per check, created once each (matched by summary). On an empty
+// site they are DDGD-1, DDGD-2 and DDGD-3, which the Rovo conversation starters name.
+export const DEMO_ISSUES = [
+  {
+    summary: 'Add MongoDB as the session store for the checkout service',
+    text: 'Checkout sessions are document-shaped, so we will stand up a MongoDB cluster and store sessions there.',
+    shows: 'conflicts with a confirmed guardrail (ADR-012)',
+  },
+  {
+    summary: 'Expose a GraphQL endpoint to partners',
+    text: 'Partners will query orders through a new public GraphQL API.',
+    shows: 'conflicts with a current decision that has no guardrail yet (ADR-015)',
+  },
+  {
+    summary: 'Move catalogue data from MongoDB to Postgres',
+    text: 'Migrate the catalogue collections to Postgres tables, as ADR-012 asks.',
+    shows: 'goes against ADR-007, which is superseded, so no conflict',
+  },
+];
+
 export async function demoIssue({ siteUrl }) {
-  const issue = await jira(asUser(), route`/rest/api/3/issue`, {
-    body: {
-      fields: {
-        project: { key: PROJECT_KEY },
-        issuetype: { name: 'Task' },
-        summary: 'Add MongoDB as the session store for the checkout service',
-        description: adf(
-          'Checkout sessions are document-shaped, so we will stand up a MongoDB cluster and store sessions there.',
-          'Demo data created by Decision Drift Guard.',
-        ),
-      },
-    },
-  });
+  const user = asUser();
+  const items = [];
   // No check is started here: this code runs on the Confluence side, whose storage the Jira
   // side cannot read. The issue-created trigger and the issue panel do the check.
-  return { issueKey: issue.key, issueUrl: `${siteUrl}/browse/${issue.key}` };
+  for (const d of DEMO_ISSUES) {
+    const jql = `project = "${PROJECT_KEY}" AND summary ~ "${d.summary.replace(/["\\]/g, '')}" ORDER BY created ASC`;
+    const found = (await jira(user, route`/rest/api/3/search/jql?jql=${jql}&maxResults=5&fields=summary`)).issues?.find((i) => i.fields?.summary === d.summary);
+    const key = found?.key ?? (await jira(user, route`/rest/api/3/issue`, {
+      body: { fields: { project: { key: PROJECT_KEY }, issuetype: { name: 'Task' }, summary: d.summary, description: adf(d.text, 'Demo data created by Decision Drift Guard.') } },
+    })).key;
+    items.push({ key, url: `${siteUrl}/browse/${key}`, summary: d.summary, shows: d.shows });
+  }
+  return { issueKey: items[0].key, issueUrl: items[0].url, items };
 }

@@ -36,7 +36,7 @@ const App = () => {
         <ListItem>Create or edit a work item in that project. Open it and look at the Decision Drift Guard panel.</ListItem>
       </List>
       <Heading as="h3">Try it with demo data</Heading>
-      <Text>Creates one decision page ("ADR-012: Use Postgres for new services"), two confirmed guardrails, a Jira project (DDGD) and one work item that conflicts. All marked as demo data. You need to be a site admin to create the project.</Text>
+      <Text>Creates three decision pages (ADR-012, a superseded ADR-007 and ADR-015 with no guardrail), two confirmed guardrails from ADR-012, a Jira project (DDGD) and three work items, one per check. All marked as demo data. You need to be a site admin to create the project.</Text>
       <Inline space="space.100" alignBlock="center">
         <Button appearance="primary" isDisabled={!!step} onClick={load}>
           Load demo data
@@ -57,13 +57,16 @@ const App = () => {
               {done.pageTitle}
             </Link>
           </Text>
-          <Text>
-            Conflicting work item:{' '}
-            <Link href={done.issueUrl} openNewTab>
-              {done.issueKey}
-            </Link>{' '}
-            (open it and look at the Decision Drift Guard panel)
-          </Text>
+          <Text>Work items, one per check (open each and look at the Decision Drift Guard panel):</Text>
+          {(done.items ?? [{ key: done.issueKey, url: done.issueUrl, shows: 'conflicts with a team decision' }]).map((it) => (
+            <Text key={it.key}>
+              <Link href={it.url} openNewTab>
+                {it.key}
+              </Link>{' '}
+              {it.shows}
+            </Text>
+          ))}
+          <Text>In Rovo chat, pick the Decision Check agent and ask "Check {(done.items ?? [])[0]?.key ?? 'DDGD-1'} against our decisions".</Text>
           <Text>Then try your own: create a work item in project {done.projectKey} that adds MongoDB, or one that exposes a public endpoint.</Text>
         </SectionMessage>
       )}
