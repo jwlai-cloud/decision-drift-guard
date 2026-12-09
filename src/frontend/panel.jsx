@@ -198,7 +198,7 @@ const App = () => {
       {/* #55: the agent also reads decision pages without guardrails, so it can find what the fast check can't. */}
       {agentVerdict?.verdict === 'conflict' && (
         <SectionMessage appearance="warning" title="The Decision agent found a conflict with a decision">
-          <Text>{agentVerdict.reason}</Text>
+          <Text>{agentVerdict.reason ?? 'A Decision agent run found that this work item goes against a decision page that has no guardrail yet.'}</Text>
           {agentVerdict.pageUrl && (
             <Text>
               <Link href={agentVerdict.pageUrl} openNewTab>Open the decision page</Link> and use ••• &gt; Create guardrails, so every change is checked against it.
@@ -208,7 +208,7 @@ const App = () => {
       )}
       {agentVerdict && agentVerdict.verdict !== 'conflict' && (
         <Text>
-          Decision agent: {agentVerdict.verdict === 'no_conflict' ? 'no conflict with any current decision' : 'could not check every decision'}. {agentVerdict.reason}
+          Decision agent: {agentVerdict.verdict === 'no_conflict' ? 'no conflict with any current decision' : 'could not check every decision'}. {agentVerdict.reason ?? ''}
         </Text>
       )}
 
