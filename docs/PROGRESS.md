@@ -12,6 +12,7 @@ Newest first. History before 12 Nov is in the hub's `docs/PROGRESS.md`.
   - A successful draft is recorded as the work item's exception (`src/agent/hooks.js`), so the panel and the project overview show it.
   - The end-to-end run was done on 12 Nov (draft 4685825, DDGD-3).
 - Checked on dev (6.5.0, combined with PR 47): the panel's three ways out are "I changed the work", "Draft an exception with the agent" and "Not a conflict". No paid run.
+
 ## 2026-12-09
 
 **Done**
