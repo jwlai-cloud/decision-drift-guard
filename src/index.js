@@ -1,6 +1,6 @@
 import Resolver from '@forge/resolver';
 import { randomUUID } from 'node:crypto';
-import { asApp, asUser, route, jira, getIssue, getPage, createPage } from './atlassian.js';
+import { asApp, asUser, route, jira, getIssue, getPage } from './atlassian.js';
 import { timelineRows } from '@codegeist/agent';
 import { agent } from './agent/index.js';
 import { agentGoal } from './agent/goals.js';
@@ -23,7 +23,6 @@ import { projectOverview } from './lib/overview.js';
 import { allChecks } from './store.js';
 
 const resolver = new Resolver();
-const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const STALE_MS = 90_000;
 
 // ---------- Confluence: Create guardrails ----------
@@ -120,31 +119,7 @@ resolver.define('dismiss', async ({ payload, context }) => {
   return panelState(issueId);
 });
 
-resolver.define('requestException', async ({ context }) => {
-  const issueId = issueIdOf(context);
-  const check = await getCheck(issueId);
-  if (check?.status !== 'conflict') throw new Error('No open conflict.');
-  if (check.exception) return panelState(issueId);
-  const guardrail = await getGuardrail(check.projectKey, check.guardrailId);
-  if (!guardrail) throw new Error('Guardrail not found.');
-  const decision = await getPage(asUser(), guardrail.pageId);
-  const issueUrl = `${decision.siteUrl}/browse/${check.issueKey}`;
-  const title = `Exception request: ${check.issueKey} vs ${decision.title}`.slice(0, 250);
-  const storage = [
-    `<p><strong>Status:</strong> Draft exception request. If accepted, this page supersedes the decision below for the work named here.</p>`,
-    `<h2>Decision</h2>`,
-    `<p><a href="${esc(decision.url)}">${esc(decision.title)}</a></p>`,
-    `<p><strong>Guardrail:</strong> ${esc(guardrail.text)}</p>`,
-    `<blockquote><p>${esc(guardrail.quote)}</p></blockquote>`,
-    `<h2>Work that conflicts</h2>`,
-    `<p><a href="${esc(issueUrl)}">${esc(check.issueKey)}</a></p>`,
-    `<blockquote><p>${esc(check.issueQuote)}</p></blockquote>`,
-    check.reason ? `<p>${esc(check.reason)}</p>` : '',
-    `<h2>Why an exception is needed</h2><p>(Fill in.)</p>`,
-    `<h2>What changes in the decision</h2><p>(Fill in: one-off exception, or the decision is replaced.)</p>`,
-    `<h2>Approver</h2><p>(Decision owner.)</p>`,
-  ].join('');
-  const draft = await createPage(asUser(), { spaceId: decision.spaceId, parentId: decision.id, title, storage, draft: true });
+// The "(Fill in.)" template button is gone (#20): the agent drafts the exception, each step approved.
   await setCheck(issueId, { ...check, exception: { pageId: draft.id, url: draft.editUrl, title } });
   return panelState(issueId);
 });

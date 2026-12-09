@@ -202,3 +202,26 @@ test('writes stay on the run\'s work item and decision page', async () => {
   ctx.input = { issueKey: 'DDGD-3' }; // a check run has no page: no drafts or notifications
   await assert.rejects(createDecisionDraft.run({ pageId: '7', issueKey: 'DDGD-3', title: 't', context: 'c', need: 'n', options: 'o', consequences: 'c' }, ctx), /\(none\)/);
 });
+
+test('create_decision_draft records the draft as the work item\'s exception, and bookkeeping never fails the write', async () => {
+  const { hooks } = await import('./hooks.js');
+  const seen = [];
+  const routes = () => ({
+    ...propertyRoutes('DDGD-3'),
+    'GET /wiki/api/v2/pages/7': { id: 7, spaceId: 's1' },
+    'POST /wiki/api/v2/pages': { id: 9, _links: { base: 'https://x/wiki', editui: '/edit/9' } },
+    'GET /wiki/api/v2/pages/9': { id: 9, title: 'Supersede ADR-1', status: 'draft', parentId: 7 },
+  });
+  const args = { pageId: '7', issueKey: 'DDGD-3', title: 'Supersede ADR-1', context: 'c', need: 'n', options: 'o', consequences: 'c' };
+  const before = hooks.draftCreated;
+  try {
+    hooks.draftCreated = async (d) => void seen.push(d);
+    await createDecisionDraft.run(args, fakeCtx(routes()).ctx);
+    assert.deepEqual(seen, [{ issueKey: 'DDGD-3', pageId: '9', url: 'https://x/wiki/edit/9', title: 'Supersede ADR-1' }]);
+    hooks.draftCreated = async () => { throw new Error('kvs down'); };
+    const out = await createDecisionDraft.run(args, fakeCtx(routes()).ctx);
+    assert.equal(out.pageId, '9');
+  } finally {
+    hooks.draftCreated = before;
+  }
+});

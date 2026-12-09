@@ -158,8 +158,8 @@ const App = () => {
                   I changed the work: check again
                 </Button>
                 {!check.exception && (
-                  <Button isDisabled={busy} onClick={() => run('requestException')}>
-                    Request exception
+                  <Button isDisabled={busy || agentBusy || agentOpen} onClick={() => agentCall('agentStart', { mode: 'exception' })}>
+                    Draft an exception with the agent
                   </Button>
                 )}
                 <Button isDisabled={busy} onClick={() => setDismissing(true)}>
@@ -186,11 +186,6 @@ const App = () => {
           <Button isDisabled={agentBusy || agentOpen} onClick={() => agentCall('agentStart', { mode: 'check' })}>
             Check with the agent
           </Button>
-          {check?.status === 'conflict' && (
-            <Button isDisabled={agentBusy || agentOpen} onClick={() => agentCall('agentStart', { mode: 'exception' })}>
-              Draft an exception with the agent
-            </Button>
-          )}
           {agentWorking && <Spinner label="Agent working" />}
           {agentView?.waitingForQueue && <Text>Waiting for the queue. The run starts within about 10 minutes.</Text>}
         </Inline>
