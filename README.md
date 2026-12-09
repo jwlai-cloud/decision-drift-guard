@@ -33,6 +33,13 @@ forge logs -e development --since 15m
   - Needs the `EVAL_TOKEN` secret: `forge variables set -e development --encrypt EVAL_TOKEN <random>`.
   - Get the URL with `forge webtrigger create -f ddg-live-evals -s <site> -p Jira -e development`, then from the hub: `EVAL_TOKEN=... scripts/live-evals.sh <url>`. The script waits 20 s between scenarios and counts a token-limited one as not run.
   - Raise the cap for the run (`forge variables set -e development DDG_DAILY_CAP 80`, redeploy), then unset it and redeploy.
+- **Pass rate.** The 10 golden scenarios (a clear conflict, a paraphrased conflict, a superseded decision, a dismissed reason, prompt injection in the work item, and more) are in `src/agent/evals/scenarios.js`.
+  - Replay, in `npm test`: 10 of 10 pass.
+  - Live, Sprint 2 run on 18 Nov: 8 of 10 passed, for $0.81 in model calls.
+  - Both failures are fixed since, and are covered in replay:
+    - an unreadable page must be cited as the failed read (#41)
+    - a rejected step must be cited (#42)
+  - The next live run is at the end of the sprint.
 
 ## Where things are
 
