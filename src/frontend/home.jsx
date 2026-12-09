@@ -36,7 +36,7 @@ const App = () => {
         <ListItem>Create or edit a work item in that project. Open it and look at the Decision Drift Guard panel.</ListItem>
       </List>
       <Heading as="h3">Try it with demo data</Heading>
-      <Text>Creates three decision pages (ADR-012, a superseded ADR-007 and ADR-015 with no guardrail), two confirmed guardrails from ADR-012, a Jira project (DDGD) and three work items, one per check. All marked as demo data. You need to be a site admin to create the project.</Text>
+      <Text>Creates three decision pages (ADR-012, a superseded ADR-007, and ADR-015 with no guardrail), two confirmed guardrails from ADR-012, a Jira project (DDGD) and three work items, one per check. All marked as demo data. You need to be a site admin to create the project.</Text>
       <Inline space="space.100" alignBlock="center">
         <Button appearance="primary" isDisabled={!!step} onClick={load}>
           Load demo data

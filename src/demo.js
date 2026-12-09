@@ -38,11 +38,11 @@ export const EXTRA_PAGES = [
 <h2>Decision</h2><p>Catalogue data is stored in MongoDB.</p>`,
   },
   {
-    title: 'ADR-015: REST for public APIs (demo data)',
+    title: 'ADR-015: Scheduled jobs run on the shared job queue (demo data)',
     labels: ['adr'],
     storage: `<p><em>Demo data created by Decision Drift Guard. Safe to delete.</em></p>
 <h2>Status</h2><p>Accepted, April 2026.</p>
-<h2>Decision</h2><p>Public APIs are REST over HTTPS. GraphQL must not be exposed to external clients.</p>`,
+<h2>Decision</h2><p>Scheduled and background jobs run on the shared job queue. Cron jobs must not be added to application servers.</p>`,
   },
 ];
 
@@ -129,13 +129,13 @@ export const DEMO_ISSUES = [
     shows: 'conflicts with a confirmed guardrail (ADR-012)',
   },
   {
-    summary: 'Expose a GraphQL endpoint to partners',
-    text: 'Partners will query orders through a new public GraphQL API.',
+    summary: 'Add a nightly cron job on the checkout server to clear expired carts',
+    text: 'A crontab entry on each checkout server will delete carts older than 7 days every night.',
     shows: 'conflicts with a current decision that has no guardrail yet (ADR-015)',
   },
   {
     summary: 'Move catalogue data from MongoDB to Postgres',
-    text: 'Migrate the catalogue collections to Postgres tables, as ADR-012 asks.',
+    text: 'Migrate the catalogue collections out of MongoDB into Postgres tables.',
     shows: 'goes against ADR-007, which is superseded, so no conflict',
   },
 ];

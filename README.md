@@ -7,7 +7,7 @@ Your decisions, checked on every change. See `docs/PRD.md` and `docs/adr/`.
 1. Install the app on Jira and on Confluence.
 2. In Confluence, open **Apps → Decision Drift Guard** and click **Load demo data**. You need to be a site admin. It creates:
    - three decision pages: ADR-012 (current, with two confirmed guardrails), ADR-007 (superseded) and ADR-015 (current, no guardrail)
-   - project **DDGD** with three work items, one per check: **DDGD-1** adds MongoDB (conflicts with a guardrail), **DDGD-2** exposes GraphQL (conflicts with ADR-015), **DDGD-3** moves catalogue data to Postgres (goes against ADR-007, which is superseded, so no conflict).
+   - project **DDGD** with three work items, one per check: **DDGD-1** adds MongoDB (conflicts with a guardrail), **DDGD-2** adds a cron job on an application server (conflicts with ADR-015, which has no guardrail), **DDGD-3** moves catalogue data to Postgres (goes against ADR-007, which is superseded, so no conflict).
 3. Open **DDGD-1**. It has a comment from the app. Open the **Decision Drift Guard** panel from the apps button under the title.
 4. In the panel, try **Check with the agent**, then **Draft an exception with the agent**: each change waits for your approval and is read back.
 5. In Rovo chat, pick the **Decision Check** agent and click a starter, for example "Check DDGD-1 against our decisions". The picker lists Decision Check twice (once per install); pick either, both answer the same.

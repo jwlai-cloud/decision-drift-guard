@@ -19,8 +19,16 @@ test('three demo work items in a fixed order, which the Rovo starters and README
   assert.equal(DEMO_ISSUES.length, 3);
   assert.equal(new Set(DEMO_ISSUES.map((d) => d.summary)).size, 3);
   assert.match(DEMO_ISSUES[0].summary, /MongoDB/); // DDGD-1: guardrail conflict
-  assert.match(DEMO_ISSUES[1].summary, /GraphQL/); // DDGD-2: page-only conflict
+  assert.match(DEMO_ISSUES[1].summary, /cron job/); // DDGD-2: page-only conflict (ADR-015, no guardrail)
   assert.match(DEMO_ISSUES[2].summary, /Postgres/); // DDGD-3: superseded, no conflict
   const manifest = await readFile(new URL('../manifest.yml', import.meta.url), 'utf8');
   for (const starter of ['Check DDGD-1 against our decisions', 'Does DDGD-2 go against any decision?', 'Is DDGD-3 blocked by ADR-007?']) assert.ok(manifest.includes(starter), starter);
+});
+
+test('the page-only case is not covered by any demo guardrail, so only ADR-015 can flag it', async () => {
+  const { readFile: rf } = await import('node:fs/promises');
+  const src = await rf(new URL('./demo.js', import.meta.url), 'utf8');
+  const quotes = [...src.matchAll(/quote: '([^']+)'/g)].map((m) => m[1].toLowerCase());
+  for (const word of ['cron', 'job', 'scheduled']) assert.ok(quotes.every((q) => !q.includes(word)), word);
+  assert.equal(/ADR-012/.test(DEMO_ISSUES[2].text), false); // the superseded case must not lean on ADR-012
 });
