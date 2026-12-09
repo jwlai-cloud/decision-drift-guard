@@ -324,7 +324,7 @@ export const recordVerdict = {
     if (!['conflict', 'no_conflict', 'could_not_check'].includes(verdict)) throw new Error(`Unknown verdict: ${verdict}`);
     const out = { verdict, decisionPageId: decisionPageId ?? null, reason: trim(String(reason ?? ''), 300) };
     try {
-      await hooks.verdictRecorded(out, ctx?.input); // #55: the panel shows it; storing it never fails the tool
+      await hooks.verdictRecorded(out, ctx?.input, ctx?.runId); // #55: the panel shows it; storing it never fails the tool
     } catch (e) {
       ctx?.log?.(`could not store the verdict: ${e.message}`);
     }

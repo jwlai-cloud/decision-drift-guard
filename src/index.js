@@ -109,7 +109,7 @@ resolver.define('retireGuardrail', async ({ payload, context }) => {
 
 // ---------- Jira: issue panel ----------
 
-async function panelState(issueId, { force = false } = {}) {
+async function panelState(issueId, { force = false, viewer } = {}) {
   const state = await issueState(issueId);
   let check = await getCheck(state.issue.id);
   const stalePending = check?.status === 'pending' && Date.now() - Date.parse(check.checkedAt) > STALE_MS;
@@ -121,7 +121,7 @@ async function panelState(issueId, { force = false } = {}) {
     await enqueue({ type: 'check', issueId: state.issue.id });
   }
   const guardrail = check.guardrailId ? state.guardrails.find((g) => g.id === check.guardrailId) ?? (await getGuardrail(state.issue.projectKey, check.guardrailId)) : undefined;
-  const agentVerdict = currentVerdict(await getVerdict(state.issue.id), state.hash); // #55
+  const agentVerdict = currentVerdict(await getVerdict(state.issue.id), state.hash, viewer); // #55
   return { check: withException(check, await getException(state.issue.id)), guardrail, guardrailsInScope: state.guardrails.length, agentVerdict };
 }
 
@@ -131,13 +131,13 @@ const issueIdOf = (context) => {
   return id;
 };
 
-resolver.define('getPanel', ({ context }) => panelState(issueIdOf(context)));
+resolver.define('getPanel', ({ context }) => panelState(issueIdOf(context), { viewer: context.accountId }));
 // #52: a forced recheck spends a model call and a dismissal becomes a ruling the checks read,
 // so both need edit rights on the work item, checked as the person.
 resolver.define('recheck', async ({ context }) => {
   const issueId = issueIdOf(context);
   await assertCanEdit(issueId, 'check it again');
-  return panelState(issueId, { force: true });
+  return panelState(issueId, { force: true, viewer: context.accountId });
 });
 
 resolver.define('dismiss', async ({ payload, context }) => {
@@ -156,7 +156,7 @@ resolver.define('dismiss', async ({ payload, context }) => {
   // The new ruling changes the state hash, so mark this result with the new hash to keep it dismissed.
   const state = await issueState(issueId);
   await setCheck(issueId, { ...check, status: 'dismissed', dismissReason: reason, hash: state.hash });
-  return panelState(issueId);
+  return panelState(issueId, { viewer: context.accountId });
 });
 
 // The "(Fill in.)" template button is gone (#20): the agent drafts the exception, each step approved.
@@ -211,7 +211,7 @@ resolver.define('agentStart', async ({ payload, context }) => {
   }
   const { runId, queued } = await agent.start({
     goal: agentGoal(mode, issue, guardrail),
-    input: { issueKey: issue.key, projectKey: issue.projectKey, allowedPages, ...(guardrail?.pageId && { pageId: String(guardrail.pageId), guardrailId: guardrail.id }) },
+    input: { issueKey: issue.key, projectKey: issue.projectKey, allowedPages, stateHash: (await issueState(issueId)).hash, startedBy: context.accountId, ...(guardrail?.pageId && { pageId: String(guardrail.pageId), guardrailId: guardrail.id }) },
     startedBy: context.accountId,
   });
   await kvs.set(runKey(issueId), runId);
@@ -253,7 +253,8 @@ resolver.define('projectOverview', async ({ context }) => {
   if (!projectKey) throw new Error('No project in context.');
   const { checks, truncated } = await allChecks();
   const verdicts = (await allVerdicts()).filter((v) => v?.projectKey === projectKey && v.verdict === 'conflict');
-  const keys = [...new Set([...checks.filter((c) => c?.projectKey === projectKey && c.issueKey).map((c) => c.issueKey), ...verdicts.map((v) => v.issueKey)])];
+  // Verdict keys first: they are the work items no guardrail covers, which the 100 cap would drop first.
+  const keys = [...new Set([...verdicts.map((v) => v.issueKey), ...checks.filter((c) => c?.projectKey === projectKey && c.issueKey).map((c) => c.issueKey)])];
   // Ask Jira, as the viewer, which of these work items they can see, and which are done.
   // ponytail: first 100 flagged work items per project. Page the search if a project has more.
   const visible = new Map();
@@ -264,7 +265,7 @@ resolver.define('projectOverview', async ({ context }) => {
   }
   const exByKey = new Map((await allExceptions()).map((e) => [e.issueKey, e]));
   const merged = checks.map((c) => withException(c, exByKey.get(c?.issueKey)));
-  return { ...projectOverview(projectKey, await guardrailsForProject(projectKey), merged, visible, { truncated: truncated || keys.length > 100 }), agentConflicts: agentConflicts(verdicts, projectKey, visible), siteUrl: context.siteUrl ?? '' };
+  return { ...projectOverview(projectKey, await guardrailsForProject(projectKey), merged, visible, { truncated: truncated || keys.length > 100 }), agentConflicts: agentConflicts(verdicts, projectKey, visible, new Map(checks.filter((c) => c?.issueKey).map((c) => [c.issueKey, c.hash]))), siteUrl: context.siteUrl ?? '' };
 });
 
 // ---------- Rovo: Decision Check agent and the "check against decisions" skill (#7, #19) ----------

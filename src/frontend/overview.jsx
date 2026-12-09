@@ -70,7 +70,7 @@ const App = () => {
         {(o.agentConflicts ?? []).map((v) => (
           <Inline key={v.issueKey} space="space.100" alignBlock="center" shouldWrap>
             <Link href={`${o.siteUrl}/browse/${v.issueKey}`}>{v.issueKey}</Link>
-            <Text>{v.reason}</Text>
+            <Text>conflicts with a decision page that has no guardrail yet. Open the work item for the page.</Text>
           </Inline>
         ))}
       </Section>
