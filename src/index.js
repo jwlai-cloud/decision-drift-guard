@@ -120,9 +120,6 @@ resolver.define('dismiss', async ({ payload, context }) => {
 });
 
 // The "(Fill in.)" template button is gone (#20): the agent drafts the exception, each step approved.
-  await setCheck(issueId, { ...check, exception: { pageId: draft.id, url: draft.editUrl, title } });
-  return panelState(issueId);
-});
 
 // ---------- Jira: Decision agent runs on the issue panel ----------
 // The run ID is kept per work item on the server. The client never sends one, so a
