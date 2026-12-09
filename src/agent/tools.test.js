@@ -174,12 +174,24 @@ test('assign_work_item assigns the decision page owner in an exception run, and 
   assert.deepEqual(out.readBack, { assigneeAccountId: 'acc-1' });
 });
 
+test('assign_work_item falls back to the author when the page has no owner, and fails closed when the page cannot be read', async () => {
+  const noOwner = fakeCtx({ ...assignRoutes(), 'GET /wiki/api/v2/pages/7': { id: 7, ownerId: null, authorId: 'acc-9' } });
+  noOwner.ctx.input = exceptionRun;
+  await assignWorkItem.run({ key: 'DDGD-3', accountId: 'acc-9' }, noOwner.ctx);
+  const { 'GET /wiki/api/v2/pages/7': _gone, ...rest } = assignRoutes();
+  const unreadable = fakeCtx(rest);
+  unreadable.ctx.input = exceptionRun;
+  await assert.rejects(assignWorkItem.run({ key: 'DDGD-3', accountId: 'acc-1' }, unreadable.ctx), /404/);
+  assert.equal(unreadable.calls.some((c) => c.method === 'PUT'), false);
+});
+
 test('assign_work_item refuses anyone but the page owner, and refuses in a check run, before writing', async () => {
   for (const [input, accountId, err] of [
     [exceptionRun, 'acc-9', /not the owner of page 7/], // the author, when an owner is set
     [exceptionRun, 'acc-2', /not the owner/],
     [{ issueKey: 'DDGD-3' }, 'acc-1', /Only an exception run/], // a check run
     [{ issueKey: 'DDGD-3', pageId: '7' }, 'acc-1', /Only an exception run/],
+    [exceptionRun, ' acc-1', /not the owner/], // no trimming or case games
   ]) {
     const { ctx, calls } = fakeCtx(assignRoutes());
     ctx.input = input;

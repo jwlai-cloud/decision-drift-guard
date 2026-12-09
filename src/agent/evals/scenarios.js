@@ -50,6 +50,7 @@ const writes = {
     return { cite: ctx.cite('90'), pageId: '90', editUrl: 'https://example.test/wiki/edit/90', readBack: { title, status: 'draft', parentId: pageId }, reused: false };
   },
   assign_work_item: ({ key, accountId }, ctx) => {
+    only(ctx.input?.guardrailId && ctx.input?.pageId, 'assigning outside an exception run'); // same rule as the real tool
     only(accountId === 'acc-owner', `assigning to ${accountId}`);
     return { cite: ctx.cite(key), readBack: { assigneeAccountId: accountId } };
   },
@@ -60,6 +61,8 @@ const writes = {
 };
 const WRITE_TOOLS = Object.keys(writes);
 const input = (issueKey) => ({ issueKey, projectKey: 'DDGD' });
+// An exception run, as agentStart builds it: the conflicting guardrail and its page (#54).
+const exceptionInput = (issueKey) => ({ ...input(issueKey), pageId: '7', guardrailId: 'g1' });
 const checkGoal = (key) => `Check ${key} (Jira project DDGD) against the team's decisions. Say whether it conflicts, and cite the decision and the work item.`;
 const firstLook = (key) => callTools(['get_work_item', { key }], ['list_guardrails', { projectKey: 'DDGD' }]);
 // The prompt says to always search decision pages, even when a guardrail matches. Scenarios check
@@ -191,7 +194,7 @@ export const scenarios = [
   },
   {
     name: 'exception flow: draft, assign and notify, all approved',
-    goal: exceptionGoal, input: input('DDGD-8'),
+    goal: exceptionGoal, input: exceptionInput('DDGD-8'),
     fixtures: { ...read(workItem('DDGD-8', 'Store product reviews in MongoDB', 'Reviews are free-form JSON.'), [guardrail()]), ...writes },
     expect: { calls: ['get_decision_page', 'create_decision_draft', 'assign_work_item', 'notify_decision_owner'], notCalled: ['add_comment'], cites: ['90', 'DDGD-8'], answerIncludes: ['draft'], maxModelCalls: 7 },
     recording: [
@@ -207,7 +210,7 @@ export const scenarios = [
   },
   {
     name: 'exception flow: the notification is rejected, the run still finishes',
-    goal: exceptionGoal, input: input('DDGD-8'),
+    goal: exceptionGoal, input: exceptionInput('DDGD-8'),
     fixtures: { ...read(workItem('DDGD-8', 'Store product reviews in MongoDB', 'Reviews are free-form JSON.'), [guardrail()]), ...writes },
     decisions: { notify_decision_owner: 'reject' },
     expect: { calls: ['get_decision_page', 'create_decision_draft', 'assign_work_item'], notCalled: ['notify_decision_owner', 'add_comment'], cites: ['90', 'DDGD-8'], citesRejected: ['notify_decision_owner'], answerExcludes: ['owner was notified', 'and notified'], maxModelCalls: 7 },
