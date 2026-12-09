@@ -144,6 +144,11 @@ resolver.define('dismiss', async ({ payload, context }) => {
   if (!reason) throw new Error('Give a reason.');
   const check = await getCheck(issueId);
   if (check?.status !== 'conflict') throw new Error('No open conflict to dismiss.');
+  // A ruling is read by every check on the project, so it needs the project right that adding a
+  // guardrail needs, not just this work item's.
+  await assertCanEditProject(asUser(), check.projectKey).catch((e) => {
+    throw e.denied ? new Error(`You need permission to edit work items in project ${check.projectKey} to mark a conflict as not a conflict.`) : e;
+  });
   await addDismissReason(check.projectKey, check.guardrailId, { issueKey: check.issueKey, reason, by: context.accountId, at: new Date().toISOString() });
   // The new ruling changes the state hash, so mark this result with the new hash to keep it dismissed.
   const state = await issueState(issueId);
