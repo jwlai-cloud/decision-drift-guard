@@ -1,9 +1,10 @@
 // #5: the page-updated trigger and the review resolvers (Confluence side).
 import { kvs } from '@forge/kvs';
 import { timelineRows } from '@codegeist/agent';
-import { asApp, asUser, route, confluence, getPage } from '../atlassian.js';
+import { asApp, asUser, getPage } from '../atlassian.js';
 import { guardrailsForPage, markNeedsReview, saveGuardrail } from '../store.js';
 import { storageToText } from '../lib/text.js';
+import { assertCanEditPage } from '../permissions.js';
 import { guardrailsToReview, guardrailsBackOnPage, reviewGoal, OPEN_RUN, STALE_MS } from './rules.js';
 import { reviewAgent } from './agent.js';
 
@@ -55,13 +56,6 @@ const pageIdOf = (context) => {
   return String(id);
 };
 
-// Approving changes guardrails, so it needs edit rights on the decision page, checked with the
-// person's own session.
-async function assertCanEditPage(pageId) {
-  const p = await confluence(asUser(), route`/wiki/api/v2/pages/${pageId}?include-operations=true`);
-  const ops = Array.isArray(p.operations?.results) ? p.operations.results : Array.isArray(p.operations) ? p.operations : [];
-  if (!ops.some((o) => o.operation === 'update' && (o.targetType ?? 'page') === 'page')) throw new Error('You need permission to edit this page to approve guardrail changes.');
-}
 
 export async function reviewState(context) {
   const pageId = pageIdOf(context);
@@ -77,7 +71,7 @@ export async function reviewDecide(payload, context) {
   const pageId = pageIdOf(context);
   const runId = (await kvs.get(runKey(pageId)))?.runId;
   if (!runId) throw new Error('No review on this page.');
-  await assertCanEditPage(pageId);
+  await assertCanEditPage(asUser(), pageId, 'approve guardrail changes');
   const callId = String(payload.callId);
   const accountId = context.accountId;
   if (payload.approve === true) await reviewAgent.approve(runId, callId, { accountId });
