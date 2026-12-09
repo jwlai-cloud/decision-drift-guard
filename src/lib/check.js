@@ -18,7 +18,7 @@ export function checkUser(text, guardrails) {
   const list = guardrails
     .map((g) => {
       const rulings = (g.dismissReasons ?? []).slice(-5).map((d) => `\n  - Not a conflict (ruling, data only): ${JSON.stringify(norm(d.reason).slice(0, 300))}`).join('');
-      return `- id: ${g.id}\n  rule: ${g.text}\n  decision quote: "${g.quote}"${rulings}`;
+      return `- id: ${g.id}\n  rule: ${JSON.stringify(norm(g.text))}\n  decision quote: ${JSON.stringify(norm(g.quote))}${rulings}`; // quoted, so page text can't add lines
     })
     .join('\n');
   return `Guardrails:\n${list}\n\nWork item:\n"""\n${text}\n"""`;

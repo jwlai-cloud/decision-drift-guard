@@ -30,8 +30,10 @@ const App = () => {
     setError(null);
     try {
       setState(await invoke(name, payload));
+      return true;
     } catch (e) {
       setError(e.message ?? String(e));
+      return false;
     } finally {
       setBusy(false);
     }
@@ -149,7 +151,7 @@ const App = () => {
               <Text>Why is this not a conflict? The reason is used in future checks.</Text>
               <TextArea defaultValue={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. This ticket removes MongoDB, it does not add it." />
               <Inline space="space.100">
-                <Button appearance="primary" isDisabled={busy || !reason.trim()} onClick={() => run('dismiss', { reason }).then(() => setDismissing(false))}>
+                <Button appearance="primary" isDisabled={busy || !reason.trim()} onClick={() => run('dismiss', { reason }).then((ok) => ok && setDismissing(false))}>
                   Save reason
                 </Button>
                 <Button appearance="subtle" onClick={() => setDismissing(false)}>
