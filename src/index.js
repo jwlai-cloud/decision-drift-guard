@@ -22,7 +22,7 @@ import { reviewSweep } from './review/index.js';
 import { projectOverview } from './lib/overview.js';
 import { withException } from './lib/exception.js';
 import { isOpen, isAbandoned, STALE_CANCELLER } from './lib/runs.js';
-import { assertCanEditPage, assertCanEditProject, assertCanEditIssue } from './permissions.js';
+import { assertCanEditPage, assertCanEditProject, assertCanEditIssue, assertCanAddChildPage, assertIssuePermissions } from './permissions.js';
 import { allChecks, allExceptions, getException, getVerdict, allVerdicts } from './store.js';
 import { currentVerdict, agentConflicts } from './lib/verdict.js';
 
@@ -201,6 +201,12 @@ resolver.define('agentStart', async ({ payload, context }) => {
   // The person is present here, so this search runs with their own rights (ADR 0009).
   const allowedPages = await buildAllowlist(asUser(), (await guardrailsForProject(issue.projectKey)).map((g) => g.pageId));
   if (guardrail && !allowedPages.includes(String(guardrail.pageId))) throw new Error('You cannot open the decision page this conflict comes from.');
+  // #56: an exception run's writes run as the app (a page, an assignee, comments), so the person
+  // must hold those rights themselves: add pages in the decision's space, assign and comment here.
+  if (mode === 'exception') {
+    await assertCanAddChildPage(asUser(), guardrail.pageId);
+    await assertIssuePermissions(asUser(), issueId, ['ASSIGN_ISSUES', 'ADD_COMMENTS'], 'request an exception, which assigns the decision owner and comments');
+  }
   // #53: only now, after every check passed, replace a run left open for a day. If it moved or
   // finished meanwhile, the runtime refuses: read it again and refuse only if it's still open.
   if (isAbandoned(open)) {
