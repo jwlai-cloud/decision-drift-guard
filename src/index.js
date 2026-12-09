@@ -105,10 +105,17 @@ const issueIdOf = (context) => {
 };
 
 resolver.define('getPanel', ({ context }) => panelState(issueIdOf(context)));
-resolver.define('recheck', ({ context }) => panelState(issueIdOf(context), { force: true }));
+// #52: a forced recheck spends a model call and a dismissal becomes a ruling the checks read,
+// so both need edit rights on the work item, checked as the person.
+resolver.define('recheck', async ({ context }) => {
+  const issueId = issueIdOf(context);
+  await assertCanEdit(issueId, 'check it again');
+  return panelState(issueId, { force: true });
+});
 
 resolver.define('dismiss', async ({ payload, context }) => {
   const issueId = issueIdOf(context);
+  await assertCanEdit(issueId, 'mark it not a conflict');
   const reason = norm(payload.reason).slice(0, 500);
   if (!reason) throw new Error('Give a reason.');
   const check = await getCheck(issueId);
@@ -130,9 +137,9 @@ const runKey = (issueId) => `agentrun:${issueId}`;
 
 // Tools run as the app, so the person's own rights are checked here, with their session:
 // starting and approving need "Edit work items" on this work item (ADR 0009).
-async function assertCanEdit(issueId) {
+async function assertCanEdit(issueId, what = 'use the agent on it') {
   const res = await jira(asUser(), route`/rest/api/3/mypermissions?issueId=${issueId}&permissions=EDIT_ISSUES`);
-  if (!res.permissions?.EDIT_ISSUES?.havePermission) throw new Error('You need permission to edit this work item to use the agent on it.');
+  if (!res.permissions?.EDIT_ISSUES?.havePermission) throw new Error(`You need permission to edit this work item to ${what}.`);
 }
 
 // Only the person who started a run sees its details: its rows quote pages read as the app.
