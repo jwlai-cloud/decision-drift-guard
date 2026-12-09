@@ -2,6 +2,17 @@
 
 Newest first. History before 12 Nov is in the hub's `docs/PROGRESS.md`.
 
+
+## 2026-12-09 (exception flow)
+
+**Done**
+- #20: the panel's "Request exception" button, which made a page full of "(Fill in.)", is gone. The second way out is now "Draft an exception with the agent":
+  - The agent drafts context, the conflicting need, options and consequences from the work item and the decision.
+  - It then assigns and notifies the owner, each step approved and read back.
+  - A successful draft is recorded as the work item's exception (`src/agent/hooks.js`), so the panel and the project overview show it.
+  - The end-to-end run was done on 12 Nov (draft 4685825, DDGD-3).
+- Checked on dev (6.5.0, combined with PR 47): the panel's three ways out are "I changed the work", "Draft an exception with the agent" and "Not a conflict". No paid run.
+
 ## 2026-11-18 (runtime fe4f472)
 
 **Done**
