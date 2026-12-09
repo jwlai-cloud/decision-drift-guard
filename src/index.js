@@ -23,7 +23,8 @@ import { projectOverview } from './lib/overview.js';
 import { withException } from './lib/exception.js';
 import { isOpen, isAbandoned, STALE_CANCELLER } from './lib/runs.js';
 import { assertCanEditPage, assertCanEditProject, assertCanEditIssue } from './permissions.js';
-import { allChecks, allExceptions, getException } from './store.js';
+import { allChecks, allExceptions, getException, getVerdict, allVerdicts } from './store.js';
+import { currentVerdict, agentConflicts } from './lib/verdict.js';
 
 const resolver = new Resolver();
 const STALE_MS = 90_000;
@@ -120,7 +121,8 @@ async function panelState(issueId, { force = false } = {}) {
     await enqueue({ type: 'check', issueId: state.issue.id });
   }
   const guardrail = check.guardrailId ? state.guardrails.find((g) => g.id === check.guardrailId) ?? (await getGuardrail(state.issue.projectKey, check.guardrailId)) : undefined;
-  return { check: withException(check, await getException(state.issue.id)), guardrail, guardrailsInScope: state.guardrails.length };
+  const agentVerdict = currentVerdict(await getVerdict(state.issue.id), state.hash); // #55
+  return { check: withException(check, await getException(state.issue.id)), guardrail, guardrailsInScope: state.guardrails.length, agentVerdict };
 }
 
 const issueIdOf = (context) => {
@@ -249,7 +251,8 @@ resolver.define('projectOverview', async ({ context }) => {
   const projectKey = context.extension?.project?.key;
   if (!projectKey) throw new Error('No project in context.');
   const { checks, truncated } = await allChecks();
-  const keys = [...new Set(checks.filter((c) => c?.projectKey === projectKey && c.issueKey).map((c) => c.issueKey))];
+  const verdicts = (await allVerdicts()).filter((v) => v?.projectKey === projectKey && v.verdict === 'conflict');
+  const keys = [...new Set([...checks.filter((c) => c?.projectKey === projectKey && c.issueKey).map((c) => c.issueKey), ...verdicts.map((v) => v.issueKey)])];
   // Ask Jira, as the viewer, which of these work items they can see, and which are done.
   // ponytail: first 100 flagged work items per project. Page the search if a project has more.
   const visible = new Map();
@@ -260,7 +263,7 @@ resolver.define('projectOverview', async ({ context }) => {
   }
   const exByKey = new Map((await allExceptions()).map((e) => [e.issueKey, e]));
   const merged = checks.map((c) => withException(c, exByKey.get(c?.issueKey)));
-  return { ...projectOverview(projectKey, await guardrailsForProject(projectKey), merged, visible, { truncated: truncated || keys.length > 100 }), siteUrl: context.siteUrl ?? '' };
+  return { ...projectOverview(projectKey, await guardrailsForProject(projectKey), merged, visible, { truncated: truncated || keys.length > 100 }), agentConflicts: agentConflicts(verdicts, projectKey, visible), siteUrl: context.siteUrl ?? '' };
 });
 
 // ---------- Rovo: Decision Check agent and the "check against decisions" skill (#7, #19) ----------

@@ -310,7 +310,7 @@ export const notifyDecisionOwner = {
 export const recordVerdict = {
   name: 'record_verdict',
   description:
-    'Record your verdict for the work item once, after you have checked it and before your final answer: conflict, no_conflict, or could_not_check when a page or work item you needed could not be read. Changes nothing.',
+    'Record your verdict for the work item once, after you have checked it and before your final answer: conflict, no_conflict, or could_not_check when a page or work item you needed could not be read. The panel shows it next to the work item; it changes nothing in Jira or Confluence.',
   effect: 'read',
   schema: obj(
     {
@@ -320,8 +320,14 @@ export const recordVerdict = {
     },
     ['verdict', 'reason'],
   ),
-  async run({ verdict, decisionPageId, reason }) {
+  async run({ verdict, decisionPageId, reason }, ctx) {
     if (!['conflict', 'no_conflict', 'could_not_check'].includes(verdict)) throw new Error(`Unknown verdict: ${verdict}`);
-    return { verdict, decisionPageId: decisionPageId ?? null, reason: trim(String(reason ?? ''), 300) };
+    const out = { verdict, decisionPageId: decisionPageId ?? null, reason: trim(String(reason ?? ''), 300) };
+    try {
+      await hooks.verdictRecorded(out, ctx?.input); // #55: the panel shows it; storing it never fails the tool
+    } catch (e) {
+      ctx?.log?.(`could not store the verdict: ${e.message}`);
+    }
+    return out;
   },
 };

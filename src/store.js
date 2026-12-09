@@ -135,12 +135,12 @@ export const setCheck = (issueId, check) => kvs.set(`check:${issueId}`, check);
 export const getException = (issueId) => kvs.get(`exception:${issueId}`);
 export const setException = (issueId, ex) => kvs.set(`exception:${issueId}`, ex);
 
-// #20: every stored exception request, for the project overview (they carry issueKey).
-export async function allExceptions() {
+// Every value stored under a key prefix (up to 1,000), for the project overview.
+async function allByPrefix(prefix) {
   const out = [];
   let cursor;
   for (let page = 0; page < 10; page++) {
-    let q = kvs.query().where('key', WhereConditions.beginsWith('exception:')).limit(100);
+    let q = kvs.query().where('key', WhereConditions.beginsWith(prefix)).limit(100);
     if (cursor) q = q.cursor(cursor);
     const res = await q.getMany();
     out.push(...res.results.map((r) => r.value));
@@ -149,6 +149,10 @@ export async function allExceptions() {
   }
   return out;
 }
+export const allExceptions = () => allByPrefix('exception:'); // #20
+export const getVerdict = (issueId) => kvs.get(`verdict:${issueId}`); // #55
+export const setVerdict = (issueId, v) => kvs.set(`verdict:${issueId}`, v);
+export const allVerdicts = () => allByPrefix('verdict:');
 
 export const getJob = (jobId) => kvs.get(`job:${jobId}`);
 export const setJob = (jobId, job) => kvs.set(`job:${jobId}`, job);

@@ -66,6 +66,15 @@ const App = () => {
         ))}
       </Section>
 
+      <Section title="Conflicts the Decision agent found" count={(o.agentConflicts ?? []).length} empty="None. The agent runs when someone asks it to, from a work item's panel.">
+        {(o.agentConflicts ?? []).map((v) => (
+          <Inline key={v.issueKey} space="space.100" alignBlock="center" shouldWrap>
+            <Link href={`${o.siteUrl}/browse/${v.issueKey}`}>{v.issueKey}</Link>
+            <Text>{v.reason}</Text>
+          </Inline>
+        ))}
+      </Section>
+
       <Section title="Exceptions requested" count={o.exceptions.length} empty="No exception requests.">
         {o.exceptions.map((e) => (
           <Inline key={e.issueKey} space="space.100" alignBlock="center" shouldWrap>
