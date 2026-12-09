@@ -215,9 +215,9 @@ test('create_decision_draft records the draft as the work item\'s exception, and
   const args = { pageId: '7', issueKey: 'DDGD-3', title: 'Supersede ADR-1', context: 'c', need: 'n', options: 'o', consequences: 'c' };
   const before = hooks.draftCreated;
   try {
-    hooks.draftCreated = async (d) => void seen.push(d);
+    hooks.draftCreated = async (d, input) => void seen.push({ ...d, input });
     await createDecisionDraft.run(args, fakeCtx(routes()).ctx);
-    assert.deepEqual(seen, [{ issueKey: 'DDGD-3', pageId: '9', url: 'https://x/wiki/edit/9', title: 'Supersede ADR-1' }]);
+    assert.deepEqual(seen, [{ issueKey: 'DDGD-3', pageId: '9', url: 'https://x/wiki/edit/9', title: 'Supersede ADR-1', input: {} }]);
     hooks.draftCreated = async () => { throw new Error('kvs down'); };
     const out = await createDecisionDraft.run(args, fakeCtx(routes()).ctx);
     assert.equal(out.pageId, '9');

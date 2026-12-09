@@ -9,14 +9,16 @@ import { createAgent } from '@codegeist/agent';
 import { agentConfig } from './config.js';
 import { hooks } from './hooks.js';
 import { asApp, getIssue } from '../atlassian.js';
-import { getCheck, setCheck } from '../store.js';
+import { setException } from '../store.js';
+import { exceptionRecord } from '../lib/exception.js';
 
-// The exception the agent drafted becomes the work item's exception request (#20), so the panel
-// and the project overview show it, the same as the old template button did.
-hooks.draftCreated = async ({ issueKey, pageId, url, title }) => {
-  const issue = await getIssue(asApp(), issueKey);
-  const check = await getCheck(issue.id);
-  if (check?.status === 'conflict' && !check.exception) await setCheck(issue.id, { ...check, exception: { pageId, url, title } });
+// The exception the agent drafted becomes the work item's exception request (#20), under its own
+// key: the panel and the project overview merge it in while the conflict is with that guardrail.
+hooks.draftCreated = async (draft, input) => {
+  const ex = exceptionRecord(input, draft);
+  if (!ex) return; // a check run, not an exception run
+  const issue = await getIssue(asApp(), draft.issueKey);
+  await setException(issue.id, ex);
 };
 
 export const agent = createAgent({ ...agentConfig, chat, kvs, api, queue: new Queue({ key: 'ddg-agent-steps' }) });

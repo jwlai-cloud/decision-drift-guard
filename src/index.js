@@ -20,7 +20,8 @@ import { reviewState, reviewDecide } from './review/index.js';
 export { onPageEvent, reviewStep } from './review/index.js';
 import { reviewSweep } from './review/index.js';
 import { projectOverview } from './lib/overview.js';
-import { allChecks } from './store.js';
+import { withException } from './lib/exception.js';
+import { allChecks, allExceptions, getException } from './store.js';
 
 const resolver = new Resolver();
 const STALE_MS = 90_000;
@@ -94,7 +95,7 @@ async function panelState(issueId, { force = false } = {}) {
     await enqueue({ type: 'check', issueId: state.issue.id });
   }
   const guardrail = check.guardrailId ? state.guardrails.find((g) => g.id === check.guardrailId) ?? (await getGuardrail(state.issue.projectKey, check.guardrailId)) : undefined;
-  return { check, guardrail, guardrailsInScope: state.guardrails.length };
+  return { check: withException(check, await getException(state.issue.id)), guardrail, guardrailsInScope: state.guardrails.length };
 }
 
 const issueIdOf = (context) => {
@@ -157,13 +158,14 @@ resolver.define('agentStart', async ({ payload, context }) => {
   if (['queued', 'running', 'awaiting_approval'].includes(open?.status)) throw new Error('An agent run is still open on this work item. Finish it first.');
   const check = await getCheck(issueId);
   if (mode === 'exception' && check?.status !== 'conflict') throw new Error('There is no open conflict to request an exception for.');
+  if (mode === 'exception' && withException(check, await getException(issueId))?.exception) throw new Error('An exception was already requested for this conflict.');
   const guardrail = mode === 'exception' ? await getGuardrail(issue.projectKey, check.guardrailId) : undefined;
   // The person is present here, so this search runs with their own rights (ADR 0009).
   const allowedPages = await buildAllowlist(asUser(), (await guardrailsForProject(issue.projectKey)).map((g) => g.pageId));
   if (guardrail && !allowedPages.includes(String(guardrail.pageId))) throw new Error('You cannot open the decision page this conflict comes from.');
   const { runId, queued } = await agent.start({
     goal: agentGoal(mode, issue, guardrail),
-    input: { issueKey: issue.key, projectKey: issue.projectKey, allowedPages, ...(guardrail?.pageId && { pageId: String(guardrail.pageId) }) },
+    input: { issueKey: issue.key, projectKey: issue.projectKey, allowedPages, ...(guardrail?.pageId && { pageId: String(guardrail.pageId), guardrailId: guardrail.id }) },
     startedBy: context.accountId,
   });
   await kvs.set(runKey(issueId), runId);
@@ -203,7 +205,9 @@ resolver.define('projectOverview', async ({ context }) => {
     const res = await jira(asUser(), route`/rest/api/3/search/jql?jql=${jql}&maxResults=100&fields=status`);
     for (const i of res.issues ?? []) visible.set(i.key, { done: i.fields?.status?.statusCategory?.key === 'done' });
   }
-  return { ...projectOverview(projectKey, await guardrailsForProject(projectKey), checks, visible, { truncated: truncated || keys.length > 100 }), siteUrl: context.siteUrl ?? '' };
+  const exByKey = new Map((await allExceptions()).map((e) => [e.issueKey, e]));
+  const merged = checks.map((c) => withException(c, exByKey.get(c?.issueKey)));
+  return { ...projectOverview(projectKey, await guardrailsForProject(projectKey), merged, visible, { truncated: truncated || keys.length > 100 }), siteUrl: context.siteUrl ?? '' };
 });
 
 // ---------- Rovo: Decision Check agent and the "check against decisions" skill (#7, #19) ----------

@@ -246,7 +246,7 @@ export const createDecisionDraft = {
     });
     const back = await confluence(client, route`/wiki/api/v2/pages/${draftId}?get-draft=true`);
     try {
-      await hooks.draftCreated({ issueKey, pageId: draftId, url: editUrl, title: back.title ?? title });
+      await hooks.draftCreated({ issueKey, pageId: draftId, url: editUrl, title: back.title ?? title }, ctx.input);
     } catch (e) {
       ctx.log?.(`could not record the exception on ${issueKey}: ${e.message}`); // bookkeeping never fails the write
     }
