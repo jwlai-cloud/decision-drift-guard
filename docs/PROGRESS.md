@@ -3,6 +3,11 @@
 Newest first. History before 12 Nov is in the hub's `docs/PROGRESS.md`.
 
 
+## 2026-12-09 (eval pass rate)
+
+**Done**
+- #21: the README shows the pass rate. Replay is 10 of 10, and the Sprint 2 live run was 8 of 10 for $0.81. Both failures are fixed since (#41, #42). No paid run.
+
 ## 2026-12-09 (scope review)
 
 **Done**
