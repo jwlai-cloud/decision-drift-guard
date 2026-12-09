@@ -12,6 +12,8 @@ test('only an open run older than 24 hours is abandoned', () => {
   assert.equal(isAbandoned(run('done', 100), now), false);
   assert.equal(isAbandoned(undefined, now), false);
   assert.equal(isAbandoned({ status: 'running' }, now), false); // no createdAt: never treated as abandoned
+  assert.equal(isAbandoned({ ...run('awaiting_approval', 30), updatedAt: new Date(now - 3600_000).toISOString() }, now), false); // moved an hour ago
+  assert.equal(isAbandoned(run('awaiting_approval', 24), now), false); // exactly a day: not yet
 });
 
 test('the starter decides; the app may only cancel, and only an abandoned run', () => {
