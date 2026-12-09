@@ -57,17 +57,20 @@ forge logs -e development --since 15m
   - Both failures are fixed since, and are covered in replay:
     - an unreadable page must be cited as the failed read (#41)
     - a rejected step must be cited (#42)
-  - The next live run is at the end of the sprint.
 
 ## Where things are
 
 | Path | What |
 |---|---|
-| `manifest.yml` | Modules, scopes, storage |
-| `src/index.js` | Resolvers, Jira trigger, async consumer |
-| `src/jobs.js` | The two model jobs: extract guardrails, check a work item |
-| `src/lib/` | Plain logic with unit tests: scope filter, quote rule, prompts |
-| `src/store.js` | Guardrails (Jira project property), checks and jobs (Forge storage) |
+| `manifest.yml` | Modules, scopes, storage, Rovo agent and actions |
+| `src/index.js` | Resolvers, Jira trigger, queue consumers, web triggers |
+| `src/jobs.js` | The fast model jobs: extract guardrails, check a work item |
+| `src/permissions.js` | Rights checks made as the person before the app writes |
+| `src/agent/` | The Decision agent: tools, prompt, page allowlist, replay evals (`evals/`) |
+| `src/review/` | The review agent: proposes guardrail changes when a decision page changes |
+| `src/rovo/` | Read-only Rovo actions for the Decision Check agent |
+| `src/lib/` | Plain logic with unit tests: scope, quote rule, prompts, overview, verdicts, runs |
+| `src/store.js` | Guardrails (Jira project property), checks, exceptions, verdicts and jobs (Forge storage) |
 | `src/demo.js` | Load demo data |
-| `src/frontend/` | UI Kit screens: guardrails modal, issue panel, home page |
-| `../../packages/shared/llm` | `@forge/llm` wrapper shared by all apps |
+| `src/frontend/` | UI Kit screens: guardrails modal, issue panel, project overview, home page |
+| `vendor/agent`, `vendor/llm` | Copies of the shared agent runtime and model wrapper. Change them in the hub, then sync |
