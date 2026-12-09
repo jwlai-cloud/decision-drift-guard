@@ -21,6 +21,7 @@ export { onPageEvent, reviewStep } from './review/index.js';
 import { reviewSweep } from './review/index.js';
 import { projectOverview } from './lib/overview.js';
 import { withException } from './lib/exception.js';
+import { assertCanEditPage, assertCanEditProject, assertCanEditIssue } from './permissions.js';
 import { allChecks, allExceptions, getException } from './store.js';
 
 const resolver = new Resolver();
@@ -53,15 +54,25 @@ resolver.define('getJob', async ({ payload }) => (await getJob(String(payload.jo
 
 resolver.define('saveGuardrails', async ({ payload, context }) => {
   const pageId = context.extension?.content?.id;
+  if (!pageId) throw new Error('No page in context.');
+  // #51: only someone who can edit the decision page adds guardrails from it.
+  await assertCanEditPage(asUser(), pageId, 'add guardrails from it');
   const page = await getPage(asUser(), pageId);
   const pageText = storageToText(page.storage);
   const saved = [];
   const rejected = [];
+  const projectOk = new Map();
   for (const item of payload.items ?? []) {
     const g = { text: norm(item.text).slice(0, 300), quote: norm(item.quote), projectKey: norm(item.projectKey).toUpperCase(), components: csv(item.components), labels: csv(item.labels) };
     // UI input is untrusted too: re-check the quote and require a scope (ADR 0001, ADR 0002).
     if (!g.text || !g.projectKey || !containsVerbatim(pageText, g.quote)) {
       rejected.push(g.text || '(empty)');
+      continue;
+    }
+    // #51: and only on projects where they can edit work items, checked once per project.
+    if (!projectOk.has(g.projectKey)) projectOk.set(g.projectKey, await assertCanEditProject(asUser(), g.projectKey).then(() => true, () => false));
+    if (!projectOk.get(g.projectKey)) {
+      rejected.push(`${g.text} (you can't edit work items in project ${g.projectKey})`);
       continue;
     }
     try {
@@ -77,6 +88,7 @@ resolver.define('saveGuardrails', async ({ payload, context }) => {
 resolver.define('retireGuardrail', async ({ payload, context }) => {
   const pageId = context.extension?.content?.id;
   if (!pageId) throw new Error('No page in context.');
+  await assertCanEditPage(asUser(), pageId, 'retire its guardrails'); // #51
   await retireGuardrail(String(payload.id), pageId);
   return guardrailsForPage(pageId);
 });
@@ -130,10 +142,7 @@ const runKey = (issueId) => `agentrun:${issueId}`;
 
 // Tools run as the app, so the person's own rights are checked here, with their session:
 // starting and approving need "Edit work items" on this work item (ADR 0009).
-async function assertCanEdit(issueId) {
-  const res = await jira(asUser(), route`/rest/api/3/mypermissions?issueId=${issueId}&permissions=EDIT_ISSUES`);
-  if (!res.permissions?.EDIT_ISSUES?.havePermission) throw new Error('You need permission to edit this work item to use the agent on it.');
-}
+const assertCanEdit = (issueId) => assertCanEditIssue(asUser(), issueId);
 
 // Only the person who started a run sees its details: its rows quote pages read as the app.
 async function agentView(issueId, accountId) {
