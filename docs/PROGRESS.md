@@ -3,6 +3,14 @@
 Newest first. History before 12 Nov is in the hub's `docs/PROGRESS.md`.
 
 
+## 2026-12-09 (scope review)
+
+**Done**
+- #17: scope review against the past-winners lesson ("one thing done well").
+  - Both Should items are shipped (#6, #7).
+  - Cut: the overview's "unused for 90 days" list, and both Could items (Confluence spec checks, a blocking workflow validator). None is needed for the demo moment, and each could fail on a judge's site.
+  - PRD updated; there are no open issues for the cut items.
+
 ## 2026-12-09 (exception flow)
 
 **Done**

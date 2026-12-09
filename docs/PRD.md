@@ -4,7 +4,7 @@ Your decisions, checked on every change.
 
 - **Category:** Apps for Software Teams
 - **Bonus:** Best Marketplace published app
-- **Status:** Draft, 2026-11-11
+- **Status:** Draft, 2026-11-11. Scope reviewed 2026-12-09 (#17).
 
 ## Pitch
 
@@ -43,7 +43,7 @@ Teams write decisions down in Confluence (ADRs, DACI pages), then forget them. T
    - **Change the work** (dismisses the flag when the work item is edited and rechecked)
    - **Request exception** (creates a draft Confluence page that supersedes the decision, linked both ways, owner notified)
    - **Not a conflict** (dismiss with a reason; the reason is fed into future checks for that guardrail)
-5. **Overview:** a project page lists guardrails, open conflicts, exceptions and guardrails nobody has hit in 90 days (candidates to retire).
+5. **Overview:** a project page lists guardrails, open conflicts, exceptions and "not a conflict" rulings.
 
 ## Scope
 
@@ -55,20 +55,25 @@ Teams write decisions down in Confluence (ADRs, DACI pages), then forget them. T
 - Load demo data: decision pages, guardrails, and work items that conflict
 - Marketplace listing submitted (privacy policy, security self-assessment, support contact)
 
-**Should**
-- Project overview page
-- Reusable `rovo:skill` "check against decisions" so other agents can call it
+**Should** (both shipped)
+- Project overview page (#6)
+- Reusable `rovo:skill` "check against decisions" so other agents can call it, with the "Decision Check" Rovo agent (#7)
 
-**Could**
-- Check Confluence spec pages, not only Jira work items
-- Jira workflow validator that blocks moving to "In Progress" with an open conflict
+**Also shipped** (beyond the original list, and kept because they serve the demo moment)
+- The Decision agent in the issue panel: checks against decision pages as well as guardrails, and drafts the exception with each write approved (#19, #20)
+- Review guardrails when their decision page changes (#5), and retiring a guardrail (#4)
+
+**Cut** (scope review, #17, 9 Dec: none is needed for the demo moment, and each adds a surface that could fail on a judge's site)
+- "Guardrails nobody has hit in 90 days" on the overview page: needs a hit history the app doesn't keep. Retire stays manual (#4).
+- Could: check Confluence spec pages, not only Jira work items.
+- Could: a Jira workflow validator that blocks "In Progress" with an open conflict. It would block judges' own work on a shared site.
 
 ## Demo (under 5 minutes)
 
 1. **0:00** Story: a real drift we hit (anonymised), cost in days.
 2. **0:40** Open a decision page, create guardrails, confirm two.
 3. **1:40** Create a ticket that adds MongoDB. Within seconds the panel flags it with the quote.
-4. **2:30** Click "Request exception". A superseding decision draft appears in Confluence, linked.
+4. **2:30** Click "Draft an exception with the agent". It drafts the superseding decision and assigns the owner, each step approved in the panel and read back.
 5. **3:20** Another ticket, flagged wrongly. Dismiss with a reason; the recheck passes.
 6. **4:00** Overview page. Marketplace listing. Close.
 
