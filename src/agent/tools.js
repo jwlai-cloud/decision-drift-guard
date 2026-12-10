@@ -3,8 +3,8 @@
 // is vendored: { name, description, effect, schema, run(args, ctx) }.
 // Every Jira and Confluence call goes through ctx.asApp(), as the contract says for now.
 import { route } from '@forge/api';
-import { jira, confluence, readProjectGuardrails } from '../atlassian.js';
-import { pageAllowed } from './allowlist.js';
+import { jira, confluence, readProjectGuardrails, logError } from '../atlassian.js';
+import { pageAllowed, SUPERSEDED_LABELS } from './allowlist.js';
 import { hooks } from './hooks.js';
 import { storageToText, adfToText, issueText, norm } from '../lib/text.js';
 
@@ -18,8 +18,6 @@ const ACCOUNT_ID = { type: 'string', pattern: '^[A-Za-z0-9:_-]{1,128}$', descrip
 const PROJECT_KEY = { type: 'string', pattern: '^[A-Z][A-Z0-9_]{0,9}$', description: 'Jira project key, e.g. DDGD' };
 
 // Only tool objects are exported: the runtime registers Object.values(import * as tools).
-// A decision is superseded when its page carries one of these labels.
-const SUPERSEDED_LABELS = ['superseded', 'decision-superseded'];
 // #57: an exception the agent proposed. It is a published page (so people can open it) but not a
 // decision until someone accepts it, so it never counts as current.
 const PROPOSED_LABEL = 'proposed-exception'; // not exported: only tool objects are
@@ -277,7 +275,7 @@ export const createDecisionDraft = {
     try {
       await hooks.draftCreated({ issueKey, pageId: draftId, url: editUrl, title: back.title ?? title }, ctx.input);
     } catch (e) {
-      ctx.log?.(`could not record the exception on ${issueKey}: ${e.message}`); // bookkeeping never fails the write
+      ctx.log?.(`could not record the exception on ${issueKey}: ${logError(e)}`); // bookkeeping never fails the write
     }
     return {
       cite: ctx.cite(draftId),
@@ -354,7 +352,7 @@ export const recordVerdict = {
     try {
       await hooks.verdictRecorded(out, ctx?.input, ctx?.runId); // #55: the panel shows it; storing it never fails the tool
     } catch (e) {
-      ctx?.log?.(`could not store the verdict: ${e.message}`);
+      ctx?.log?.(`could not store the verdict: ${logError(e)}`);
     }
     return out;
   },

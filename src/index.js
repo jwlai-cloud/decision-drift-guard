@@ -1,6 +1,6 @@
 import Resolver from '@forge/resolver';
 import { randomUUID } from 'node:crypto';
-import { asApp, asUser, route, jira, getIssue, getPage } from './atlassian.js';
+import { asApp, asUser, route, jira, getIssue, getPage, logError } from './atlassian.js';
 import { timelineRows } from '@codegeist/agent';
 import { agent } from './agent/index.js';
 import { agentGoal } from './agent/goals.js';
@@ -9,7 +9,7 @@ import { liveEvals } from './agent/evals/live.js';
 import { rovoAction } from './rovo/actions.js';
 import * as tools from './agent/tools.js';
 import { Queue } from '@forge/events';
-import { buildAllowlist } from './agent/allowlist.js';
+import { buildAllowlist, openablePages, supersededPages } from './agent/allowlist.js';
 import { guardrailsForProject } from './store.js';
 import { kvs, getCheck, setCheck, getJob, setJob, getGuardrail, saveGuardrail, retireGuardrail, guardrailsForPage, addDismissReason } from './store.js';
 import { enqueue, issueState, runCheck, runExtract } from './jobs.js';
@@ -24,7 +24,7 @@ import { withException } from './lib/exception.js';
 import { isOpen, isAbandoned, STALE_CANCELLER } from './lib/runs.js';
 import { assertCanEditPage, assertCanEditProject, assertCanEditIssue, assertCanAddChildPage, assertIssuePermissions } from './permissions.js';
 import { allChecks, allExceptions, getException, getVerdict, allVerdicts } from './store.js';
-import { currentVerdict, agentConflicts } from './lib/verdict.js';
+import { currentVerdict, agentConflicts, forViewer } from './lib/verdict.js';
 
 const resolver = new Resolver();
 const STALE_MS = 90_000;
@@ -43,7 +43,7 @@ resolver.define('startExtract', async ({ context }) => {
     const res = await jira(asUser(), route`/rest/api/3/project/search?maxResults=100&orderBy=name`);
     projects = (res.values ?? []).map((p) => ({ key: p.key, name: p.name }));
   } catch (e) {
-    console.warn(`could not list Jira projects: ${e.message}`);
+    console.warn(`could not list Jira projects: ${logError(e)}`);
   }
   const projectKeys = projects.map((p) => p.key);
   const existing = await guardrailsForPage(pageId); // active and retired; the UI labels them
@@ -91,7 +91,7 @@ resolver.define('saveGuardrails', async ({ payload, context }) => {
     try {
       saved.push(await saveGuardrail({ ...g, pageId: page.id, pageTitle: page.title, pageUrl: page.url }));
     } catch (e) {
-      console.warn(`could not save guardrail for project ${g.projectKey}: ${e.message}`);
+      console.warn(`could not save guardrail for project ${g.projectKey}: ${logError(e)}`);
       rejected.push(`${g.text} (project ${g.projectKey} not found or not writable)`);
     }
   }
@@ -122,9 +122,19 @@ async function panelState(issueId, { force = false, viewer } = {}) {
     await setCheck(state.issue.id, check);
     await enqueue({ type: 'check', issueId: state.issue.id });
   }
-  const guardrail = check.guardrailId ? state.guardrails.find((g) => g.id === check.guardrailId) ?? (await getGuardrail(state.issue.projectKey, check.guardrailId)) : undefined;
+  const found = check.guardrailId ? state.guardrails.find((g) => g.id === check.guardrailId) ?? (await getGuardrail(state.issue.projectKey, check.guardrailId)) : undefined;
   const agentVerdict = currentVerdict(await getVerdict(state.issue.id), state.hash, viewer); // #55
-  return { check: withException(check, await getException(state.issue.id)), guardrail, guardrailsInScope: state.guardrails.length, agentVerdict };
+  const { guardrail, check: shown } = await viewerView(found, check);
+  return { check: withException(shown, await getException(state.issue.id)), guardrail, guardrailsInScope: state.guardrails.length, agentVerdict };
+}
+
+// #74: the guardrail was read as the app; show its decision text only if this viewer can open the page.
+// One CQL search as the viewer. If it fails, the decision text is hidden.
+async function viewerView(guardrail, check) {
+  const openable = guardrail?.pageId
+    ? await openablePages(asUser(), [guardrail.pageId]).catch((e) => (console.warn(`page access check failed: ${logError(e)}`), null))
+    : null;
+  return forViewer(guardrail, check, openable);
 }
 
 const issueIdOf = (context) => {
@@ -214,7 +224,7 @@ resolver.define('agentStart', async ({ payload, context }) => {
   if (isAbandoned(open)) {
     await agent.cancel(openId, { accountId: STALE_CANCELLER }).catch(async (e) => {
       if (isOpen(await agent.get(openId))) throw new Error('Another agent run on this work item just moved. Try again in a moment.');
-      console.warn(`stale cancel skipped: ${e.message}`);
+      console.warn(`stale cancel skipped: ${logError(e)}`);
     });
   }
   const { runId, queued } = await agent.start({
@@ -273,7 +283,13 @@ resolver.define('projectOverview', async ({ context }) => {
   }
   const exByKey = new Map((await allExceptions()).map((e) => [e.issueKey, e]));
   const merged = checks.map((c) => withException(c, exByKey.get(c?.issueKey)));
-  return { ...projectOverview(projectKey, await guardrailsForProject(projectKey), merged, visible, { truncated: truncated || keys.length > 100 }), agentConflicts: agentConflicts(verdicts, projectKey, visible, new Map(checks.filter((c) => c?.issueKey).map((c) => [c.issueKey, c.hash]))), siteUrl: context.siteUrl ?? '' };
+  const guardrails = await guardrailsForProject(projectKey);
+  // #74: the model's reason can restate a decision, so it is shown only for pages the viewer can open.
+  const pageIds = guardrails.map((g) => g.pageId);
+  const openable = new Set(await openablePages(asUser(), pageIds).catch(() => []));
+  // #75: a flag from a superseded decision is no longer open; the next check of that work item clears it.
+  const superseded = new Set(await supersededPages(asApp(), pageIds).catch(() => []));
+  return { ...projectOverview(projectKey, guardrails, merged, visible, { truncated: truncated || keys.length > 100, openable, superseded }), agentConflicts: agentConflicts(verdicts, projectKey, visible, new Map(checks.filter((c) => c?.issueKey).map((c) => [c.issueKey, c.hash]))), siteUrl: context.siteUrl ?? '' };
 });
 
 // ---------- Rovo: Decision Check agent and the "check against decisions" skill (#7, #19) ----------
@@ -315,7 +331,7 @@ export const agentSweep = async () => {
     try {
       await sweep();
     } catch (e) {
-      console.warn(`sweep failed: ${e.message}`); // one agent's failure must not skip the other
+      console.warn(`sweep failed: ${logError(e)}`); // one agent's failure must not skip the other
     }
   }
 };
@@ -329,7 +345,7 @@ export async function runJob(event) {
     try {
       await runExtract(body);
     } catch (e) {
-      console.error(`extract failed: ${e.message}`);
+      console.error(`extract failed: ${logError(e)}`);
       await setJob(body.jobId, { status: 'error', error: 'Could not read guardrails from this page. Try again.' });
     }
     return;

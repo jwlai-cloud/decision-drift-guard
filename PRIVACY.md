@@ -18,13 +18,11 @@ Last updated: 10 December 2026.
 
 ## Who can see guardrail quotes
 
-A guardrail quotes its decision page word for word. The quote is shown:
+A guardrail quotes its decision page word for word. In the issue panel, the quote, the page title and the check's reason are shown only to people who can open the decision page. Others see the guardrail's rule and a link to the page; Confluence decides whether the link opens.
 
-- in the issue panel of a work item that conflicts with it,
-- in the comment the app adds to that work item,
-- on the project's Decision Drift Guard page.
+The comment the app adds to a work item never quotes the decision. It gives the rule, a link to the page and the work item's own words. The rule itself, a short summary someone confirmed for the project, is shown to everyone who can see the work item or the project. On the project's Decision Drift Guard page, the check's reason is shown only for decision pages the viewer can open. The Rovo actions only show pages the person chatting can open.
 
-Anyone who can see the work item or the project can see the quote, even if they can't open the decision page. Don't create guardrails from restricted pages if the quote must stay restricted. The Rovo actions are different: they only show pages the person chatting can open.
+The quotes are also stored in the `ddg-guardrails` Jira project property (see below), which anyone who can browse the project can read through the Jira REST API. Don't create guardrails from restricted pages if the quote or the rule must stay restricted.
 
 ## What Decision Drift Guard stores
 
@@ -40,7 +38,7 @@ Anyone who can see the work item or the project can see the quote, even if they 
 
 Without a person's approval:
 
-- A comment on a work item when it newly conflicts with a guardrail. It quotes the guardrail, the decision and the work item, and links the page.
+- A comment on a work item when it newly conflicts with a guardrail. It gives the guardrail's rule and the work item's words, and links the decision page. It doesn't quote the decision.
 - The `ddg-guardrails` project property, when a decision page changes: its guardrails are marked "needs review", or the mark is cleared.
 
 With a person's approval for each step (the Decision agent):
@@ -70,7 +68,7 @@ After the app is uninstalled, Atlassian handles its Forge storage under the Forg
 
 ## Logs
 
-Forge logs can include work item keys, project keys, page IDs, agent run IDs, and the account ID of the person who approved a change. Error messages are logged, and an error about an unreadable model answer can include a short piece of that answer. Atlassian sets how long Forge logs are kept.
+Forge logs can include work item keys, project keys, page IDs, guardrail IDs and agent run IDs. They don't include account IDs, names, or text from work items, pages or model answers: errors are logged only as an HTTP status or a fixed reason, such as "daily cap reached". Atlassian sets how long Forge logs are kept.
 
 ## Inbound data
 

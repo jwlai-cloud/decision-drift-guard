@@ -13,12 +13,17 @@ async function call(client, product, path, options) {
   });
   const text = await res.text();
   if (!res.ok) {
-    const err = new Error(`${product} ${res.status}: ${text.slice(0, 400)}`);
+    // Status only: a response body can echo page or work item text, names or account IDs, and this
+    // message reaches logs and screens (Marketplace security requirement 6).
+    const err = new Error(`${product} ${res.status}`);
     err.status = res.status;
     throw err;
   }
   return text ? JSON.parse(text) : null;
 }
+
+// For logs: the HTTP status, or the error's type. Never the message, which may quote site content.
+export const logError = (e) => (Number.isInteger(e?.status) ? `HTTP ${e.status}` : (e?.name ?? 'error'));
 
 export const jira = (client, path, options) => call(client, 'requestJira', path, options);
 export const confluence = (client, path, options) => call(client, 'requestConfluence', path, options);

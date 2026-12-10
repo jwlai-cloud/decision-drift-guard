@@ -94,3 +94,27 @@ test('the runtime rejects crafted arguments by schema, before any tool runs', as
   assert.equal(checkArgs(tools.get('get_work_item'), { key: 'DDGD-3' }).ok, true);
   assert.equal(checkArgs(tools.get('assign_work_item'), { key: 'DDGD-3', accountId: '712020:f8fd6e2d-7aa5-40aa-8806-c798c370e440' }).ok, true);
 });
+
+test('openablePages: one search, only pages the person can open (#74)', async () => {
+  const { openablePages } = await import('./allowlist.js');
+  const c = client({ 'id in (7,9)': [{ content: { id: '7' } }] });
+  assert.deepEqual(await openablePages(c, ['7', 9, '7', 'x"']), ['7']);
+  assert.equal(c.calls.length, 1);
+  assert.deepEqual(await openablePages(c, []), []); // no IDs, no call
+  assert.equal(c.calls.length, 1);
+});
+
+test('supersededPages: asks only for pages with a superseded label (#75)', async () => {
+  const { supersededPages } = await import('./allowlist.js');
+  const c = client({ 'id in (7,8)': [{ content: { id: '8' } }] });
+  assert.deepEqual(await supersededPages(c, ['7', '8']), ['8']);
+  assert.match(c.calls[0], /^id in \(7,8\) AND label in \("superseded","decision-superseded"\)$/);
+});
+
+test('page searches go 100 IDs at a time, so no guardrail page is skipped', async () => {
+  const { supersededPages } = await import('./allowlist.js');
+  const c = client({ 'id in (1,': [{ content: { id: '1' } }], 'id in (101,': [{ content: { id: '150' } }] });
+  const ids = Array.from({ length: 150 }, (_, i) => String(i + 1));
+  assert.deepEqual(await supersededPages(c, ids), ['1', '150']);
+  assert.equal(c.calls.length, 2);
+});

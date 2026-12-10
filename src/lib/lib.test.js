@@ -152,3 +152,19 @@ test('guardrail text and quotes come from pages, so they are quoted too, and onl
   assert.equal(out.includes('r1 '), false); // oldest two dropped
   assert.ok(out.split('\n').filter((l) => l.includes('ruling')).every((l) => l.length < 360)); // each cut at 300
 });
+
+test('logError and REST errors carry only a status, never the response body', async () => {
+  const { logError, jira } = await import('../atlassian.js');
+  assert.equal(logError({ status: 403, message: 'jira 403: Jane Doe <jane@x>' }), 'HTTP 403');
+  assert.equal(logError(new TypeError('secret page text')), 'TypeError');
+  const client = { requestJira: async () => ({ ok: false, status: 400, text: async () => 'The decision says: secret' }) };
+  await assert.rejects(jira(client, '/x'), (e) => e.message === 'requestJira 400' && e.status === 400);
+});
+
+test('the conflict comment never quotes the decision or names its page (#74)', async () => {
+  const { conflictComment } = await import('./check.js');
+  const parts = conflictComment({ text: 'Use one event bus', quote: 'All services publish to one bus.', pageTitle: 'ADR-016 secret', pageUrl: 'https://x/7' }, { issueQuote: 'add Kafka' });
+  const all = JSON.stringify(parts);
+  assert.equal(all.includes('publish to one bus') || all.includes('ADR-016'), false);
+  assert.ok(all.includes('Use one event bus') && all.includes('https://x/7') && all.includes('add Kafka'));
+});

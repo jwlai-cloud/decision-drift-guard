@@ -1,6 +1,6 @@
 // "Load demo data" (shared ADR 0003). Runs as the current user, in three short steps
 // so each stays well under the 25 s resolver limit. Safe to run twice.
-import { asUser, route, jira, confluence, getPage, createPage } from './atlassian.js';
+import { asUser, route, jira, confluence, getPage, createPage, logError } from './atlassian.js';
 import { saveGuardrail } from './store.js';
 import { storageToText, containsVerbatim } from './lib/text.js';
 
@@ -96,7 +96,7 @@ export async function demoPage() {
     try {
       space = await confluence(user, route`/wiki/api/v2/spaces`, { body: { key: SPACE_KEY, name: 'Decision Drift Guard demo' } });
     } catch (e) {
-      console.warn(`could not create demo space, using an existing one: ${e.message}`);
+      console.warn(`could not create demo space, using an existing one: ${logError(e)}`);
       space = (await confluence(user, route`/wiki/api/v2/spaces?type=global&limit=1`)).results?.[0];
       if (!space) throw new Error('No Confluence space found. Create any space, then load demo data again.');
     }

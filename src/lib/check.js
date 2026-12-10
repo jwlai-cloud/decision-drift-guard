@@ -43,3 +43,14 @@ export function resolveCheck(result, guardrails, text) {
   if (!guardrail || !containsVerbatim(text, result.issueQuote, 3)) return null;
   return { guardrailId: guardrail.id, issueQuote: result.issueQuote, reason: result.reason };
 }
+
+// The comment on a newly flagged work item, as paragraphs for addComment. Everyone who can see the work
+// item sees it, so no decision quote or page title (#74): only the confirmed rule, a link (Confluence
+// checks access when it is opened) and the work item's own words.
+export const conflictComment = (g, conflict) => [
+  ['Decision Drift Guard: this work item may conflict with a team decision.'],
+  ['Guardrail: ', g.text],
+  ...(g.pageUrl ? [[{ text: 'Open the decision', href: g.pageUrl }]] : []),
+  ['This work item says: \u201c', conflict.issueQuote, '\u201d'],
+  ['Open the Decision Drift Guard panel on this work item to change the work, request an exception or mark it as not a conflict.'],
+];
