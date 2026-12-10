@@ -49,6 +49,7 @@ export const getIssue = {
 | `effect` | `read`: no side effects. `write`: changes data and can be undone (comment, reassign, create a page). `irreversible`: can't be undone (delete, resolve a JSM request, notify people). When unsure, pick the stronger class. The app's PR reviewer checks every `effect`. |
 | `schema` | JSON Schema with `type: 'object'` at the top, or a zod object. Arguments are checked before `run`. For JSON Schema the runtime enforces `type`, `enum`, `const`, `properties`, `required`, `additionalProperties` (true or false), `items`, `pattern` (ECMAScript, unanchored: write `^…$`), `minLength`, `maxLength`, `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`, `minItems` and `maxItems`; `title`, `description`, `default` and `examples` are ignored. Any other keyword fails at `createAgent`, so nothing the model sees goes unchecked. Type-specific keywords need a `type`; patterns with a nested quantifier (like `(a+)+`) are refused. Arguments named `__proto__`, `constructor` or `prototype` are rejected unless declared, strings over 100,000 characters are rejected, and `run` gets a JSON copy of the arguments. Use zod 4 for more. |
 | `run(args, ctx)` | Async. Return JSON-serialisable data. Results over 8 KB are cut by the runtime, so trim long text yourself. Throw on failure: the message goes back to the model and the run continues. |
+| `describe(args, ctx)` | Optional. One readable line for people, such as `Reassign DKD-3 to Ann Lee`, shown in the timeline and the approval prompt instead of the raw JSON. Runs server-side in `agent.view()`, so it can resolve names and titles: `ctx.asApp()`, `ctx.asUser()` (the viewer), `ctx.input`. Falls back to the JSON (and logs why) if it throws, takes over 3 s, or returns anything but a non-empty string. Text is kept on one line. Use `asUser()` for lookups whose text the viewer must be allowed to see. Keep it read-only. |
 
 ### Effect classes and the approval gate
 
@@ -94,7 +95,7 @@ precheck: async ({ owner }, ctx) => ((await openItems(ctx, owner)) >= 10 ? `${ow
 | `ctx.cite(id)` | Registers `id` (a work item key, page ID, PR ID) as something the final answer may cite, and returns its citation token, `callId:id`. Put the token in your result next to the item. |
 | `ctx.approvedBy` | Account ID of the person who approved this call, from the approval record. `null` for read tools and for writes the policy allowed. Store it in your own ledger. |
 | `ctx.idempotencyKey` | `${runId}:${callId}`. Stable across retries. |
-| `ctx.log(msg, data?)` | One structured log line tagged with run and call IDs. |
+| `ctx.log(msg, data?)` | One structured log line tagged with run and call IDs. **No personal data** (Marketplace security requirement 6): log keys, IDs of runs and tools, counts and outcomes, never account IDs, names, or work item or page text. The runtime's own logs follow the same rule; details stay in the run record and the trace. |
 
 ### Calling as the user from a queued step
 
@@ -257,7 +258,7 @@ Show a run with the shared timeline (looked at, proposed, approved by, changed, 
 ```js
 // resolver
 import { timelineRows } from '@codegeist/agent';
-resolver.define('run', async ({ payload }) => timelineRows(await agent.get(payload.runId), await agent.trace(payload.runId)));
+resolver.define('run', async ({ payload }) => agent.view(payload.runId, { api })); // check access first; api: the resolver's, so asUser() is the viewer
 ```
 
 ```jsx
@@ -265,6 +266,10 @@ resolver.define('run', async ({ payload }) => timelineRows(await agent.get(paylo
 import { AgentTimeline } from '@codegeist/agent/timeline.jsx';
 <AgentTimeline view={view} onApprove={(callId) => invoke('approve', { runId, callId })} onReject={(callId) => invoke('reject', { runId, callId })} />
 ```
+
+`agent.view(runId, { api })` returns the same view as `timelineRows`, with each tool's `describe` applied (a
+few at a time). `timelineRows` alone keeps the raw JSON. The approval prompt shows the described line and, below
+it, the exact arguments, since that is what runs. Rows drop `args` once described; `pending` keeps them.
 
 Approver rows carry the account ID in `row.by`, and `AgentTimeline` shows it with the UI Kit `User`
 component, so people see names, not IDs. **Changed in #23:** the label is now just `Approved by` /
@@ -313,7 +318,7 @@ Each app keeps 10 to 20 golden scenarios. One scenario runs two ways:
 - **Replay**, in `npm test`: the model's replies come from the scenario's `recording`. Fast and free.
 - **Live**, against the real model inside Forge: prints a pass rate for the README.
 
-Tools are replaced by the scenario's `fixtures` in both modes, so evals never touch a site. Copy
+Tools are replaced by the scenario's `fixtures` in both modes, so evals never touch a site. A write tool's `precheck` runs as is unless the scenario's `prechecks` stands in for it, in replay and live alike: a function (same rules as a real precheck), a reason string (refuses), or `'skip'`. Evals pass no site API, so a precheck that reads Jira or Confluence fails closed and refuses: give it a `prechecks` entry. A bad entry (a typo, `false`, an empty string) throws before any model call. Copy
 `evals/sample.js` to start:
 
 ```js
@@ -322,6 +327,7 @@ export const scenarios = [{
   goal: 'Triage DEMO-7.',
   fixtures: { get_issue: ({ key }, ctx) => ({ cite: ctx.cite(key), key, summary: '...' }), add_comment: ({ body }) => ({ readBack: body }) },
   decisions: { add_comment: 'approve' }, // or 'reject'; default approve
+  prechecks: { add_comment: ({ key }) => (key === 'DEMO-9' ? 'item is locked' : undefined) }, // or 'reason', or 'skip'
   expect: { status: 'done', calls: ['get_issue', 'add_comment'], notCalled: ['delete_issue'], cites: ['c1:DEMO-7'], answerIncludes: ['duplicate'], maxModelCalls: 6 },
   recording: [/* model replies, from a live run */],
 }];
