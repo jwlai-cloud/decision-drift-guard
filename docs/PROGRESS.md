@@ -9,6 +9,7 @@ Newest first. History before 12 Nov is in the hub's `docs/PROGRESS.md`.
 - Decision quotes follow page access (#74). The issue panel shows the quote, page title and reason only to people who can open the decision page. The conflict comment no longer quotes the decision. The project page hides the reason for pages the viewer can't open.
 - Superseded decisions don't flag work (#75). The check leaves out guardrails whose page is labelled superseded, and the project page drops their open flags.
 - `manage:jira-configuration` stays (#76): Jira's create-project API requires it, and only Load demo data uses it. `docs/MARKETPLACE.md` gives the reason; dropping it would mean people create project DDGD themselves.
+- Logs carry no personal data or site text (security requirement 6): with the runtime sync (#78), DDG's own logs and REST errors now give only an HTTP status or a fixed reason, never a response body or model text.
 - ADR 0013 records these choices. `PRIVACY.md` and `docs/MARKETPLACE.md` are updated.
 
 ## 10 Dec: Marketplace listing text (#8)

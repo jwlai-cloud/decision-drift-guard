@@ -1,6 +1,6 @@
 import Resolver from '@forge/resolver';
 import { randomUUID } from 'node:crypto';
-import { asApp, asUser, route, jira, getIssue, getPage } from './atlassian.js';
+import { asApp, asUser, route, jira, getIssue, getPage, logError } from './atlassian.js';
 import { timelineRows } from '@codegeist/agent';
 import { agent } from './agent/index.js';
 import { agentGoal } from './agent/goals.js';
@@ -43,7 +43,7 @@ resolver.define('startExtract', async ({ context }) => {
     const res = await jira(asUser(), route`/rest/api/3/project/search?maxResults=100&orderBy=name`);
     projects = (res.values ?? []).map((p) => ({ key: p.key, name: p.name }));
   } catch (e) {
-    console.warn(`could not list Jira projects: ${e.message}`);
+    console.warn(`could not list Jira projects: ${logError(e)}`);
   }
   const projectKeys = projects.map((p) => p.key);
   const existing = await guardrailsForPage(pageId); // active and retired; the UI labels them
@@ -91,7 +91,7 @@ resolver.define('saveGuardrails', async ({ payload, context }) => {
     try {
       saved.push(await saveGuardrail({ ...g, pageId: page.id, pageTitle: page.title, pageUrl: page.url }));
     } catch (e) {
-      console.warn(`could not save guardrail for project ${g.projectKey}: ${e.message}`);
+      console.warn(`could not save guardrail for project ${g.projectKey}: ${logError(e)}`);
       rejected.push(`${g.text} (project ${g.projectKey} not found or not writable)`);
     }
   }
@@ -134,7 +134,7 @@ async function forViewer(guardrail, check) {
   if (!guardrail?.pageId) return { guardrail, check };
   const ok = await openablePages(asUser(), [guardrail.pageId]).then(
     (ids) => ids.includes(String(guardrail.pageId)),
-    (e) => (console.warn(`page access check failed: ${e.message}`), false),
+    (e) => (console.warn(`page access check failed: ${logError(e)}`), false),
   );
   return ok ? { guardrail, check } : hideDecision(guardrail, check);
 }
@@ -226,7 +226,7 @@ resolver.define('agentStart', async ({ payload, context }) => {
   if (isAbandoned(open)) {
     await agent.cancel(openId, { accountId: STALE_CANCELLER }).catch(async (e) => {
       if (isOpen(await agent.get(openId))) throw new Error('Another agent run on this work item just moved. Try again in a moment.');
-      console.warn(`stale cancel skipped: ${e.message}`);
+      console.warn(`stale cancel skipped: ${logError(e)}`);
     });
   }
   const { runId, queued } = await agent.start({
@@ -333,7 +333,7 @@ export const agentSweep = async () => {
     try {
       await sweep();
     } catch (e) {
-      console.warn(`sweep failed: ${e.message}`); // one agent's failure must not skip the other
+      console.warn(`sweep failed: ${logError(e)}`); // one agent's failure must not skip the other
     }
   }
 };
@@ -347,7 +347,7 @@ export async function runJob(event) {
     try {
       await runExtract(body);
     } catch (e) {
-      console.error(`extract failed: ${e.message}`);
+      console.error(`extract failed: ${logError(e)}`);
       await setJob(body.jobId, { status: 'error', error: 'Could not read guardrails from this page. Try again.' });
     }
     return;

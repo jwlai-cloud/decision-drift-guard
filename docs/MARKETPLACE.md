@@ -96,7 +96,7 @@ Answers from the code as of 10 Dec 2026 (see `PRIVACY.md`). Check "verify" items
 |---|---|
 | Stores End-User Data outside Atlassian? | No |
 | Processes End-User Data outside Atlassian or the user's browser? | No. Model calls go to Forge LLMs, which Atlassian hosts. |
-| Logs End-User Data? | Yes: work item keys, project keys, page IDs, and the account ID of who approved an agent change. An error about an unreadable model answer can include a short piece of that answer. |
+| Logs End-User Data? | Only identifiers of site content: work item keys, project keys, page IDs and guardrail IDs. No account IDs, names, or text from work items, pages or model answers. Errors are logged as an HTTP status or a fixed reason. |
 | Stores or processes End-User Data in logs outside Atlassian? | No. Only Forge logs. |
 | Stores End-User Data after uninstall? | Yes. Forge hosted storage is kept and deleted by Atlassian under the Forge data retention rules; give the days the form's help text states for Forge. Comments, pages, and project and issue properties written to Jira and Confluence stay as site content until the customer deletes them. |
 | Custom retention period? | No. The app's own periods are fixed (see the table in `PRIVACY.md`). |
@@ -123,7 +123,7 @@ Answers from the code as of 10 Dec 2026 (see `PRIVACY.md`). Check "verify" items
 | Question | Answer |
 |---|---|
 | GDPR data controller? | No |
-| GDPR data processor? | Not applicable: End-User Data stays in Atlassian. The developer can read only Forge logs, which hold account IDs and keys. Verify against the form's definition. |
+| GDPR data processor? | Not applicable: End-User Data stays in Atlassian. The developer can read only Forge logs, which hold work item keys, project keys and page IDs, but no account IDs. Verify against the form's definition. |
 | CCPA business / service provider? | No / Not applicable |
 | DPA for customers? | No |
 | Transfers EEA data outside the EEA? | No. Verify: where Forge LLMs process data. |
@@ -158,7 +158,6 @@ The form asks why each scope is needed. Paste one line per scope:
 
 ## Open before review
 
-- **Account IDs in logs.** Security requirement 6 asks for no personal data in logs. The shared agent runtime logs the approver's account ID. Fix it in the hub and sync before submitting.
 - **Guardrail quotes in the Jira project property.** The app's screens and comments now show a decision quote only to people who can open the decision page (#74). The `ddg-guardrails` project property still holds the quotes, and anyone who can browse the project can read it through the Jira REST API. `PRIVACY.md` says so.
 - **`manage:jira-configuration` is for Load demo data only (#76).** Jira requires it to create the demo project. To drop it, Load demo data would ask people to create project DDGD themselves. Dropping a scope later is a major version, so decide before the production deploy.
 - **Demo-only scopes.** Several scopes serve Load demo data. The reason: judges and new users need a working example on an empty site (ADR 0003).

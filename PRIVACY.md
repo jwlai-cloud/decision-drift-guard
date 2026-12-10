@@ -68,7 +68,7 @@ After the app is uninstalled, Atlassian handles its Forge storage under the Forg
 
 ## Logs
 
-Forge logs can include work item keys, project keys, page IDs, agent run IDs, and the account ID of the person who approved a change. Error messages are logged, and an error about an unreadable model answer can include a short piece of that answer. Atlassian sets how long Forge logs are kept.
+Forge logs can include work item keys, project keys, page IDs, guardrail IDs and agent run IDs. They don't include account IDs, names, or text from work items, pages or model answers: errors are logged only as an HTTP status or a fixed reason, such as "daily cap reached". Atlassian sets how long Forge logs are kept.
 
 ## Inbound data
 
