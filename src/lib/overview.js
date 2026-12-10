@@ -14,7 +14,7 @@ export function projectOverview(projectKey, guardrails, checks, visible, { trunc
     issueKey: c.issueKey,
     guardrailId: c.guardrailId,
     guardrail: byId.get(c.guardrailId)?.text ?? '(guardrail no longer exists)',
-    reason: !openable || openable.has(String(byId.get(c.guardrailId)?.pageId)) ? (c.reason ?? '') : '',
+    reason: openable?.has(String(byId.get(c.guardrailId)?.pageId)) ? (c.reason ?? '') : '',
     checkedAt: c.checkedAt,
   });
   const newestFirst = (a, b) => String(b.checkedAt ?? '').localeCompare(String(a.checkedAt ?? ''));

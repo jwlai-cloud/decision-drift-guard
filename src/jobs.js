@@ -10,7 +10,7 @@ import { issueText } from './lib/text.js';
 import { inScope } from './lib/scope.js';
 import { supersededPages } from './agent/allowlist.js';
 import { EXTRACT_SYSTEM, extractUser, validateProposals, verifyProposals, fallbackProposals } from './lib/extract.js';
-import { CHECK_SYSTEM, checkUser, validateCheck, resolveCheck } from './lib/check.js';
+import { CHECK_SYSTEM, checkUser, validateCheck, resolveCheck, conflictComment } from './lib/check.js';
 
 // 50 model calls per install per day keeps a runaway loop to a few dollars at most.
 // Test knobs (forge variables): DDG_DAILY_CAP=0 forces the cap fallback, DDG_MODEL_DOWN=1 makes every model call fail.
@@ -31,17 +31,23 @@ export async function issueState(issueId) {
   const text = issueText(issue.summary, issue.description);
   const all = (await guardrailsForProject(issue.projectKey)).filter((g) => inScope(g, issue));
   // #75: a superseded decision no longer binds work, as in the agent. One CQL search per state, as the app.
-  // If the search fails, keep every guardrail: a missed flag is worse than a stale one.
+  // If the search fails, keep every guardrail (a missed flag is worse than a stale one), but runCheck
+  // posts no comment, since a comment can't be taken back.
+  let supersededUnknown = false;
   const superseded = new Set(
-    await supersededPages(asApp(), all.map((g) => g.pageId)).catch((e) => (console.warn(`superseded check failed: ${logError(e)}`), [])),
+    await supersededPages(asApp(), all.map((g) => g.pageId)).catch((e) => {
+      console.warn(`superseded check failed: ${logError(e)}`);
+      supersededUnknown = true;
+      return [];
+    }),
   );
   const guardrails = all.filter((g) => !superseded.has(String(g.pageId))).sort((a, b) => a.id.localeCompare(b.id));
   const fingerprint = guardrails.map((g) => `${g.id}:${(g.dismissReasons ?? []).length}`).join(',');
-  return { issue, text, guardrails, hash: hash(`${text}|${fingerprint}`) };
+  return { issue, text, guardrails, supersededUnknown, hash: hash(`${text}|${fingerprint}`) };
 }
 
 export async function runCheck(issueId) {
-  const { issue, text, guardrails, hash: stateHash } = await issueState(issueId);
+  const { issue, text, guardrails, supersededUnknown, hash: stateHash } = await issueState(issueId);
   const previous = await getCheck(issue.id);
   if (previous && previous.hash === stateHash && previous.status !== 'pending') return previous; // already checked
 
@@ -74,17 +80,9 @@ export async function runCheck(issueId) {
   await setCheck(issue.id, check);
   // Tell people on the work item, once per new flag. The panel is collapsed until someone opens it.
   const before = previous?.status === 'pending' ? previous.prev : previous;
-  if (conflict && !(before?.status === 'conflict' && before.guardrailId === conflict.guardrailId)) {
+  if (conflict && !supersededUnknown && !(before?.status === 'conflict' && before.guardrailId === conflict.guardrailId)) {
     const g = guardrails.find((x) => x.id === conflict.guardrailId);
-    await addComment(asApp(), issue.id, [
-      ['Decision Drift Guard: this work item may conflict with a team decision.'],
-      ['Guardrail: ', g.text],
-      // #74: everyone who can see the work item sees this comment, so no decision quote or page title:
-      // Confluence checks access when the link is opened. The panel shows the quote to people who can open the page.
-      ...(g.pageUrl ? [[{ text: 'Open the decision', href: g.pageUrl }]] : []),
-      ['This work item says: \u201c', conflict.issueQuote, '\u201d'],
-      ['Open the Decision Drift Guard panel on this work item to change the work, request an exception or mark it as not a conflict.'],
-    ]).catch((e) => console.warn(`could not comment on ${issue.key}: ${logError(e)}`));
+    await addComment(asApp(), issue.id, conflictComment(g, conflict)).catch((e) => console.warn(`could not comment on ${issue.key}: ${logError(e)}`));
   }
   console.log(`check ${issue.key}: ${check.status} (${source}${reason ? `: ${reason}` : ''})`);
   return check;

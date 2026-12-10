@@ -110,3 +110,11 @@ test('supersededPages: asks only for pages with a superseded label (#75)', async
   assert.deepEqual(await supersededPages(c, ['7', '8']), ['8']);
   assert.match(c.calls[0], /^id in \(7,8\) AND label in \("superseded","decision-superseded"\)$/);
 });
+
+test('page searches go 100 IDs at a time, so no guardrail page is skipped', async () => {
+  const { supersededPages } = await import('./allowlist.js');
+  const c = client({ 'id in (1,': [{ content: { id: '1' } }], 'id in (101,': [{ content: { id: '150' } }] });
+  const ids = Array.from({ length: 150 }, (_, i) => String(i + 1));
+  assert.deepEqual(await supersededPages(c, ids), ['1', '150']);
+  assert.equal(c.calls.length, 2);
+});

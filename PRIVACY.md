@@ -20,9 +20,9 @@ Last updated: 10 December 2026.
 
 A guardrail quotes its decision page word for word. In the issue panel, the quote, the page title and the check's reason are shown only to people who can open the decision page. Others see the guardrail's rule and a link to the page; Confluence decides whether the link opens.
 
-The comment the app adds to a work item never quotes the decision. It gives the rule, a link to the page and the work item's own words. On the project's Decision Drift Guard page, the check's reason is shown only for decision pages the viewer can open. The Rovo actions only show pages the person chatting can open.
+The comment the app adds to a work item never quotes the decision. It gives the rule, a link to the page and the work item's own words. The rule itself, a short summary someone confirmed for the project, is shown to everyone who can see the work item or the project. On the project's Decision Drift Guard page, the check's reason is shown only for decision pages the viewer can open. The Rovo actions only show pages the person chatting can open.
 
-The quotes are also stored in the `ddg-guardrails` Jira project property (see below), which anyone who can browse the project can read through the Jira REST API. Don't create guardrails from restricted pages if the quote must stay restricted.
+The quotes are also stored in the `ddg-guardrails` Jira project property (see below), which anyone who can browse the project can read through the Jira REST API. Don't create guardrails from restricted pages if the quote or the rule must stay restricted.
 
 ## What Decision Drift Guard stores
 

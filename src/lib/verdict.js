@@ -45,9 +45,14 @@ export const agentConflicts = (verdicts, projectKey, visible, checkHashByKey) =>
     .sort((a, b) => String(b.at).localeCompare(String(a.at)))
     .map((v) => ({ issueKey: v.issueKey, at: v.at }));
 
-// #74: for a viewer who can't open the decision page. Keeps the rule and the link (Confluence checks
-// access when it is opened); drops the quote, the page title and the model's reason, which can restate the decision.
-export const hideDecision = (g, check) => ({
-  guardrail: { id: g.id, text: g.text, pageUrl: g.pageUrl, status: g.status, hidden: true },
-  check: { ...check, reason: '' },
-});
+// #74: what the issue panel may show this viewer. openable: page IDs the viewer can open, or null when
+// that check failed. The quote, page title and model reason (which can restate the decision) need an
+// openable page; without one, only the confirmed rule and the link stay (Confluence checks the link).
+export function forViewer(guardrail, check, openable) {
+  if (!guardrail) return { guardrail, check: check?.guardrailId ? { ...check, reason: '' } : check };
+  if (guardrail.pageId && openable?.includes(String(guardrail.pageId))) return { guardrail, check };
+  return {
+    guardrail: { id: guardrail.id, text: guardrail.text, pageUrl: guardrail.pageUrl, status: guardrail.status, hidden: true },
+    check: { ...check, reason: '' },
+  };
+}

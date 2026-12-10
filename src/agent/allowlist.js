@@ -21,13 +21,17 @@ async function cqlIds(client, cql) {
   return ids.slice(0, MAX_PAGES);
 }
 
-// One CQL search for these page IDs. Confluence returns only pages the client can open.
-// ponytail: first 100 IDs; a project holds about 40 guardrails (a property's size limit).
+// CQL search for these page IDs, 100 per search. Confluence returns only pages the client can open.
+// A project holds about 40 guardrails (a property's size limit), so this is one search in practice.
 async function pagesById(client, pageIds, andCql = '') {
-  const own = [...new Set(pageIds.map(String))].filter((id) => /^\d+$/.test(id)).slice(0, 100);
-  if (!own.length) return [];
-  const res = await confluence(client, route`/wiki/rest/api/search?cql=${`id in (${own.join(',')})${andCql}`}&limit=100&expand=content.space`);
-  return (res.results ?? []).filter((r) => r.content?.id);
+  const own = [...new Set(pageIds.map(String))].filter((id) => /^\d+$/.test(id));
+  const hits = [];
+  for (let i = 0; i < own.length; i += 100) {
+    const ids = own.slice(i, i + 100);
+    const res = await confluence(client, route`/wiki/rest/api/search?cql=${`id in (${ids.join(',')})${andCql}`}&limit=100&expand=content.space`);
+    hits.push(...(res.results ?? []).filter((r) => r.content?.id));
+  }
+  return hits;
 }
 
 // #74: the pages, of these, that the person behind `client` (asUser) can open.

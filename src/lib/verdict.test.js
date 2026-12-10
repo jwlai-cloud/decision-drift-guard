@@ -57,12 +57,19 @@ test('the overview lists agent conflicts on open, visible work still matching it
   assert.deepEqual(agentConflicts(vs, 'DDGD', visible, hashes), [{ issueKey: 'DDGD-7', at: '9' }, { issueKey: 'DDGD-2', at: '2' }]);
 });
 
-test('hideDecision keeps the rule and the link, drops the quote, the title and the reason (#74)', async () => {
-  const { hideDecision } = await import('./verdict.js');
+test('forViewer: decision text only for viewers who can open the page (#74)', async () => {
+  const { forViewer } = await import('./verdict.js');
   const g = { id: 'g1', text: 'Use one event bus', quote: 'All services publish to one bus.', pageId: '7', pageTitle: 'ADR-016', pageUrl: 'https://x/7', status: 'active' };
-  const out = hideDecision(g, { status: 'conflict', reason: 'The decision says all services publish to one bus.', issueQuote: 'add Kafka' });
-  assert.deepEqual(out.guardrail, { id: 'g1', text: 'Use one event bus', pageUrl: 'https://x/7', status: 'active', hidden: true });
-  assert.equal(out.check.reason, '');
-  assert.equal(out.check.issueQuote, 'add Kafka'); // the work item's own words stay
-  assert.equal(JSON.stringify(out).includes('publish to one bus'), false);
+  const check = { status: 'conflict', guardrailId: 'g1', reason: 'The decision says all services publish to one bus.', issueQuote: 'add Kafka' };
+  assert.deepEqual(forViewer(g, check, ['7']), { guardrail: g, check }); // can open: everything
+  for (const openable of [['8'], [], null]) { // can't open, or the access check failed
+    const out = forViewer(g, check, openable);
+    assert.deepEqual(out.guardrail, { id: 'g1', text: 'Use one event bus', pageUrl: 'https://x/7', status: 'active', hidden: true });
+    assert.equal(out.check.reason, '');
+    assert.equal(out.check.issueQuote, 'add Kafka'); // the work item's own words stay
+    assert.equal(JSON.stringify(out).includes('publish to one bus'), false);
+  }
+  assert.equal(forViewer({ ...g, pageId: undefined }, check, ['7']).guardrail.hidden, true); // no page: hidden
+  assert.equal(forViewer(undefined, check, null).check.reason, ''); // guardrail gone: reason hidden too
+  assert.deepEqual(forViewer(undefined, { status: 'clear', note: 'n' }, null).check, { status: 'clear', note: 'n' });
 });

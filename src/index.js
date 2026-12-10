@@ -24,7 +24,7 @@ import { withException } from './lib/exception.js';
 import { isOpen, isAbandoned, STALE_CANCELLER } from './lib/runs.js';
 import { assertCanEditPage, assertCanEditProject, assertCanEditIssue, assertCanAddChildPage, assertIssuePermissions } from './permissions.js';
 import { allChecks, allExceptions, getException, getVerdict, allVerdicts } from './store.js';
-import { currentVerdict, agentConflicts, hideDecision } from './lib/verdict.js';
+import { currentVerdict, agentConflicts, forViewer } from './lib/verdict.js';
 
 const resolver = new Resolver();
 const STALE_MS = 90_000;
@@ -124,19 +124,17 @@ async function panelState(issueId, { force = false, viewer } = {}) {
   }
   const found = check.guardrailId ? state.guardrails.find((g) => g.id === check.guardrailId) ?? (await getGuardrail(state.issue.projectKey, check.guardrailId)) : undefined;
   const agentVerdict = currentVerdict(await getVerdict(state.issue.id), state.hash, viewer); // #55
-  const { guardrail, check: shown } = await forViewer(found, check);
+  const { guardrail, check: shown } = await viewerView(found, check);
   return { check: withException(shown, await getException(state.issue.id)), guardrail, guardrailsInScope: state.guardrails.length, agentVerdict };
 }
 
-// #74: the guardrail was read as the app. Its quote, page title and the model's reason (which can
-// restate the decision) are shown only to people who can open the decision page. A failed check hides them.
-async function forViewer(guardrail, check) {
-  if (!guardrail?.pageId) return { guardrail, check };
-  const ok = await openablePages(asUser(), [guardrail.pageId]).then(
-    (ids) => ids.includes(String(guardrail.pageId)),
-    (e) => (console.warn(`page access check failed: ${logError(e)}`), false),
-  );
-  return ok ? { guardrail, check } : hideDecision(guardrail, check);
+// #74: the guardrail was read as the app; show its decision text only if this viewer can open the page.
+// One CQL search as the viewer. If it fails, the decision text is hidden.
+async function viewerView(guardrail, check) {
+  const openable = guardrail?.pageId
+    ? await openablePages(asUser(), [guardrail.pageId]).catch((e) => (console.warn(`page access check failed: ${logError(e)}`), null))
+    : null;
+  return forViewer(guardrail, check, openable);
 }
 
 const issueIdOf = (context) => {
