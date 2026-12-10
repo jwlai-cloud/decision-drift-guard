@@ -3,6 +3,15 @@
 Newest first. History before 12 Nov is in the hub's `docs/PROGRESS.md`.
 
 
+## 2026-12-10 (cost controls)
+
+**Done**
+- The production cap is 20 model calls per install per day (`DDG_DAILY_CAP`, set on production; it applies from the next production deploy). The code default stays 50, so dev evals are unchanged.
+- The AI-off switch is the same variable at 0. Checked that every model path reads it: the work item check and guardrail extraction (`src/jobs.js`), the Decision agent (`src/agent/config.js`) and the review agent (`src/review/agent.js`), with a test (`goals.test.js`). The Rovo actions make no model calls, and the live-eval trigger refuses every request when `EVAL_TOKEN` is unset. `forge variables list -e production` showed no variables before the cap was set, so it is unset there.
+- The cap is per install, so total spend is 20 calls a day times the number of installs. The "Decision Check" Rovo agent runs on the site's Rovo, outside this cap.
+- Follow-up: `src/jobs.js` still calls the cap a test knob and logs a warning whenever it isn't 50, which production at 20 will do on every cold start.
+- README: "Turn AI off" is replaced by "Cost controls (app owner)", since a site admin can't run `forge variables`. No code change.
+
 ## 2026-12-10: Sprint 3 live eval (score of record)
 
 - **8 of 10 passed, 0 not run.** One run of main b915dad, deployed to dev, through the hub's `scripts/live-evals.sh`. No re-run.

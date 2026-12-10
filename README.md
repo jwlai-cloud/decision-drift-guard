@@ -17,18 +17,23 @@ Your decisions, checked on every change. See `docs/PRD.md` and `docs/adr/`.
 
 Loading demo data again is safe: it creates nothing twice.
 
-## Turn AI off
+## Cost controls (app owner)
 
-Set the daily model-call cap to 0 and redeploy. No code change:
+Model calls are billed to the app owner, not to the site that installs the app. These controls are for the owner. A site admin can't change them.
 
-```bash
-forge variables set -e production DDG_DAILY_CAP 0
-forge deploy -e production
-```
+- **Production cap: 20 model calls per install per day** (UTC day). The cap is per install, so total spend grows with the number of installs: 20 calls a day for each one. Only a lower cap, or 0, limits spend across all installs. It is set with `forge variables set -e production DDG_DAILY_CAP 20` and takes effect on the next production deploy. The code default, used when the variable is unset, is 50.
+- **AI-off switch: set the cap to 0, then deploy.**
 
-- Every model path reads this one cap: the check on each work item change, guardrail extraction, the Decision agent and the review agent. At 0 none of them calls a model.
-- Work items show "Not checked yet" instead of a result, and agent runs stop with "daily cap of 0 model calls reached". Confirmed guardrails, rulings, exceptions and the overview keep working.
-- To turn AI back on, unset the variable (`forge variables unset -e production DDG_DAILY_CAP`) and redeploy. The default cap is 50 calls per install per day.
+  ```bash
+  forge variables set -e production DDG_DAILY_CAP 0
+  forge deploy -e production
+  ```
+
+  - Every model path reads this one cap: the check on each work item change, guardrail extraction, the Decision agent and the review agent. At 0 none of them calls a model.
+  - Work items that are created or changed show "Not checked yet". An unchanged work item keeps its last result. Agent runs stop with "daily cap of 0 model calls reached". "Create guardrails" falls back to sentences from the page that read like rules, under "The model was not available". Confirmed guardrails, rulings, exceptions and the overview keep working.
+  - The Rovo actions only read Jira and Confluence. They make no model calls of their own. The "Decision Check" Rovo agent runs on the site's Rovo, not on this app's Forge LLM calls, so this cap doesn't apply to it, and turning AI off here doesn't turn it off.
+  - To turn AI back on, set the cap to a number above 0 and deploy again. Don't unset it: an unset cap means the default of 50.
+- **Turning sharing off** in the developer console stops new installs through the sharing link. It doesn't remove installs that already exist: they keep running, within the cap, until a site admin uninstalls the app. To stop their model calls, set the cap to 0.
 
 ## Develop
 
