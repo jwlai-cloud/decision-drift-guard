@@ -45,7 +45,7 @@ The Codegeist "Best Marketplace published app" bonus needs a listing that is pub
 >
 > Decision Drift Guard keeps decisions in front of the work:
 > - Guardrails are made from your own decision pages, and a person confirms each one.
-> - Every new or changed work item in scope is checked, and the agent skips superseded decisions.
+> - Every new or changed work item in scope is checked. Decisions labelled superseded are skipped.
 > - "Not a conflict" rulings, with reasons, are used in later checks.
 > - A project page lists guardrails, conflicts, exceptions and rulings.
 > - When a decision page changes, its guardrails are marked for review.
@@ -145,8 +145,8 @@ The form asks why each scope is needed. Paste one line per scope:
 - `storage:app`: keeps guardrails, check results, agent runs and approvals in Forge hosted storage.
 - `read:jira-work`: reads a work item's summary, description, status, assignee, components, labels and recent change history to check it against guardrails, and reads the project for the overview page.
 - `write:jira-work`: adds a comment when a work item conflicts with a decision, and, after a person approves, adds agent comments, assigns the work item to the decision's owner, and records each write as an issue property so it is never made twice.
-- `manage:jira-project`: the app keeps its guardrails in a Jira project property, `ddg-guardrails`, so the Jira and Confluence sides share one copy. Load demo data creates the demo project DDGD, as the person who clicks it.
-- `manage:jira-configuration`: Load demo data creates a Jira project from a board template, which needs Jira admin rights. It runs as the person who clicks it, so it works only for a Jira admin.
+- `manage:jira-project`: the app keeps its guardrails in a Jira project property, `ddg-guardrails`, so the Jira and Confluence sides share one copy. Jira's "Set project property" operation requires this scope.
+- `manage:jira-configuration`: Load demo data creates the demo project DDGD. Jira's "Create project" operation (`POST /rest/api/3/project`) requires this scope; its only alternative is a pair of granular scopes still in beta. It runs as the person who clicks it, so it works only for a Jira admin. No other code uses it.
 - `read:page:confluence`: reads decision pages to propose guardrails, to check whether a decision is current or superseded, and to review guardrails when a page changes.
 - `read:confluence-content.summary`: reads page titles and summaries to list decision pages and show their titles next to guardrails.
 - `read:label:confluence`: reads labels that mark decision pages and their status.
@@ -159,8 +159,7 @@ The form asks why each scope is needed. Paste one line per scope:
 ## Open before review
 
 - **Account IDs in logs.** Security requirement 6 asks for no personal data in logs. The shared agent runtime logs the approver's account ID. Fix it in the hub and sync before submitting.
-- **Guardrail quotes outside page restrictions (#74).** The issue panel, the conflict comment and the overview show a guardrail's quote to anyone who can see the work item, even if they can't open the decision page. `PRIVACY.md` says so. Filtering by page access would close it.
-- **Auto-check ignores superseded pages (#75).** Only the agent skips superseded decisions. A guardrail from a superseded page still flags work until someone retires it.
-- **`manage:jira-configuration` (#76).** Check in the Jira API docs whether creating a project needs it, or whether `manage:jira-project` is enough. Dropping a scope is a major version, so decide before the production deploy.
+- **Guardrail quotes in the Jira project property.** The app's screens and comments now show a decision quote only to people who can open the decision page (#74). The `ddg-guardrails` project property still holds the quotes, and anyone who can browse the project can read it through the Jira REST API. `PRIVACY.md` says so.
+- **`manage:jira-configuration` is for Load demo data only (#76).** Jira requires it to create the demo project. To drop it, Load demo data would ask people to create project DDGD themselves. Dropping a scope later is a major version, so decide before the production deploy.
 - **Demo-only scopes.** Several scopes serve Load demo data. The reason: judges and new users need a working example on an empty site (ADR 0003).
 - **Model cost.** Forge LLM use is billed to the developer for every install, with no free allowance. The cap is 20 calls per install per day; Jira and Confluence are separate installs. The README describes the AI-off switch.
