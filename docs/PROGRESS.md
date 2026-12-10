@@ -3,6 +3,16 @@
 Newest first. History before 12 Nov is in the hub's `docs/PROGRESS.md`.
 
 
+## 2026-12-10: Sprint 3 live eval (score of record)
+
+- **8 of 10 passed, 0 not run.** One run of main b915dad, deployed to dev, through the hub's `scripts/live-evals.sh`. No re-run.
+- **Cost: $0.84** for 10 scenarios ($0.06 to $0.12 each), summed from the 10 per-scenario cost lines. The budget was $1.00, with a guard that would have stopped the run above it. The cap was 80 for the run and is back to 0 (6.26.0). A new EVAL_TOKEN was set for this run. It is not in the repo or in messages.
+- Passed: scenarios 0, 1, 3, 4, 5, 6, 8 and 9. Both Sprint 2 failures now pass live: a rejected step is cited (8, #42) and an unreadable page is reported (9, #41). The changed prompts (rulings fenced as data, proposed pages) passed their first live run.
+- Failures:
+  - Scenario 7 (exception flow, all approved): the calls, order, citations and verdict were right. It failed only on `answerIncludes: ['draft']`. Since PR 67 the agent writes a "proposed exception page". This is a replay-only expectation: the replay fixture still says "draft" (#70).
+  - Scenario 2 (superseded decision): the verdict was right, but the agent called ADR-007 superseded from the search excerpt and never opened it. The prompt requires opening both pages, so this is a real agent gap. The same failure happened on 13 Nov (#71).
+- Not checked: the dev site's pages after the deploy. The logs before the run had no errors.
+
 ## 2026-12-10 (demo script)
 
 **Done**
