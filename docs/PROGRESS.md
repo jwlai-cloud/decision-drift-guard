@@ -3,6 +3,14 @@
 Newest first. History before 12 Nov is in the hub's `docs/PROGRESS.md`.
 
 
+
+## 10 Dec: Marketplace listing text (#8)
+
+- `docs/MARKETPLACE.md`: every listing field, under its limit; links; Privacy & Security answers; one justification per scope; the steps to submit.
+- `PRIVACY.md`: the privacy policy the listing links to.
+- An independent review checked each claim against the code. Its fixes are in. Three gaps it found are now issues: quotes shown outside page restrictions (#74), the auto-check ignores superseded pages (#75), and whether `manage:jira-configuration` is needed (#76).
+- Still needed from the developer: partner account, support email, production deploy, sharing on, submit (#9).
+
 ## 2026-12-10 (cost controls)
 
 **Done**
