@@ -9,7 +9,7 @@ Your decisions, checked on every change. See `docs/PRD.md` and `docs/adr/`.
    - three decision pages: ADR-012 (current, with two confirmed guardrails), ADR-007 (superseded) and ADR-015 (current, no guardrail)
    - project **DDGD** with three work items, one per check (DDGD-1 to 3 on an empty project; the home page shows the actual keys): **DDGD-1** adds MongoDB (conflicts with a guardrail), **DDGD-2** adds a cron job on an application server (conflicts with ADR-015, which has no guardrail), **DDGD-3** moves catalogue data to Postgres (goes against ADR-007, which is superseded, so no conflict).
 3. Open **DDGD-1**. It has a comment from the app. Open the **Decision Drift Guard** panel from the apps button under the title.
-4. In the panel, try **Check with the agent**, then **Draft an exception with the agent**: each change waits for your approval and is read back.
+4. In the panel, try **Check with the agent**, then, on a conflict, **Request an exception with the agent**: each change waits for your approval and is read back.
 5. In Rovo chat, pick the **Decision Check** agent and click a starter, for example "Check DDGD-1 against our decisions". The picker lists Decision Check twice (once per install); pick either, both answer the same.
 6. Edit the ADR-012 page so a guardrail's sentence changes, then open **••• → Apps → Review guardrails**: the changed guardrail is marked "needs review" and the agent proposes keep, edit or retire.
 7. In Jira, open the **Decision Drift Guard** project page in DDGD for the overview of guardrails, open flags and exceptions.
