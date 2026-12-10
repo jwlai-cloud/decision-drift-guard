@@ -19,10 +19,10 @@ The story is invented and labelled as an example. It is not "a drift I hit".
 
 Timings assume about 150 spoken words a minute. The voice-over counts are in brackets. "Cut" marks a wait to remove in the edit.
 
-### 1. Cold open (0:00 to 0:10) [25 words]
+### 1. Cold open (0:00 to 0:10) [20 words]
 
 - **On screen:** title card on a plain background: "Decision Drift Guard". Below it: "A ticket went against a decision. Code review caught it two weeks later."
-- **Voice-over:** "This is Decision Drift Guard. A team writes a decision down, then a ticket quietly does the opposite. Code review catches it two weeks later."
+- **Voice-over:** "This is Decision Drift Guard. A team writes a decision down. A ticket quietly does the opposite, and nobody notices for weeks."
 - **Data:** none.
 
 ### 2. Who it's for (0:10 to 0:30) [49 words]
@@ -72,8 +72,8 @@ Timings assume about 150 spoken words a minute. The voice-over counts are in bra
 ### 9. Built on Forge (3:35 to 4:00) [57 words]
 
 - **On screen:** a diagram, or a slide listing the modules below. Show `manifest.yml` for 2 seconds.
-- **Voice-over:** "It's built entirely on Forge. A Confluence content action creates guardrails. A Jira issue panel and a project page show results. Jira and Confluence event triggers start each check, and async queue consumers run the models through Forge LLM. The Rovo agent, skill and actions reuse the same tools. Nothing leaves Atlassian: no remotes, no outside services."
-- **Modules named (all in `manifest.yml`):** `confluence:contentAction` (Create guardrails, Review guardrails), `confluence:globalPage`, `jira:issuePanel`, `jira:projectPage`, `trigger` (`avi:jira:created:issue`, `avi:jira:updated:issue`, `avi:confluence:updated:page`), `consumer` (three queues), `scheduledTrigger`, `llm`, `rovo:agent`, `rovo:skill`, `action`.
+- **Voice-over:** "It's built entirely on Forge. A Confluence content action creates guardrails. A Jira issue panel and a project page show results. Jira event triggers start each check, a Confluence page trigger flags guardrails whose decision changed, and async queue consumers run the models through Forge LLM. The Rovo agent, skill and actions reuse the same tools. Nothing leaves Atlassian: no remotes, no outside services."
+- **Modules named (all in `manifest.yml`):** `confluence:contentAction` (Create guardrails, Review guardrails), `confluence:globalPage`, `jira:issuePanel`, `jira:projectPage`, `trigger` (`avi:jira:created:issue`, `avi:jira:updated:issue`, `avi:confluence:updated:page`), `consumer` (three queues for the app, one for live evals), `scheduledTrigger`, `llm`, `rovo:agent`, `rovo:skill`, `action`.
 
 ### 10. Marketplace bonus (4:00 to 4:10) [20 words]
 
@@ -86,7 +86,7 @@ Timings assume about 150 spoken words a minute. The voice-over counts are in bra
 - **On screen:** end card: "Decision Drift Guard", the repo link `github.com/jwlai-cloud/decision-drift-guard`, and "Built on Forge". Hold for 4 seconds.
 - **Voice-over:** "Rovo helps you write decisions. Decision Drift Guard checks every change against them, and asks a person before it changes anything."
 
-**Total:** 4:20 with beat 10, 4:10 without. About 440 spoken words, which take about 2:55 at 150 words a minute. The rest is held frames and clicks.
+**Total:** 4:20 with beat 10, 4:10 without. About 435 spoken words, which take about 2:55 at 150 words a minute. The rest is held frames and clicks.
 
 ## Before recording
 
@@ -99,9 +99,9 @@ Timings assume about 150 spoken words a minute. The voice-over counts are in bra
 ### Model calls
 
 - `DDG_DAILY_CAP` is 0 on dev today, so no check, extraction or agent run calls a model. Beats 3, 5, 6 and 7 need model calls.
-- Before recording, the coordinator approves a cap and sets it: `forge variables set -e development DDG_DAILY_CAP 30`, then `forge deploy -e development`.
-- Expected spend per take: about $0.04 to $0.07 per agent check run and about $0.12 per exception run (from the November runs), plus a few cents for extraction and the fast check. Budget about $0.50 for two takes.
-- After recording, unset the cap and redeploy (`forge variables unset -e development DDG_DAILY_CAP`, then `forge deploy -e development`), or set it back to 0.
+- Before recording, the coordinator approves a cap and sets it: `forge variables set -e development DDG_DAILY_CAP 100`, then `forge deploy -e development`.
+- Expected spend per take: about $0.04 to $0.07 per agent check run and about $0.12 per exception run (from the November runs), plus a few cents for extraction and the fast check. Budget about $0.50 for two takes. The cap counts calls, not dollars: an agent run can make up to 10 calls, and one take needs about 20 on the Jira install, so 100 covers a rehearsal and two takes.
+- After recording, set the cap back to 0 and redeploy: `forge variables set -e development DDG_DAILY_CAP 0`, then `forge deploy -e development`. Don't unset it: unset means the default of 50 calls a day.
 
 ### Demo data
 
@@ -111,9 +111,10 @@ Timings assume about 150 spoken words a minute. The voice-over counts are in bra
    - **Context:** Three teams run their own message brokers. On-call engineers cannot support all of them.
    - **Decision:** "Services must publish and consume events through the shared event bus. Teams must not run their own Kafka or RabbitMQ clusters." And: "Every event must have a schema registered in the schema registry before it is published."
    - **Consequences:** A team that needs something else asks for an exception first.
-3. Do a full rehearsal of beats 3 to 6 on a throwaway page and ticket first, to see the model's wording. Then delete or archive the throwaway ticket, so it doesn't show on the overview.
-4. Before each take, delete the Kafka ticket from the last take (or rename it, then create a new one). An existing exception hides the **Request an exception with the agent** button.
-5. Old draft 4685825, from the 12 Nov exception run on DDGD-3, is private to the app, so no person can open it. No admin path to delete it exists yet. It doesn't show in any beat above, but see the gaps below for the overview.
+3. Rehearse beats 4 to 6 first, on a throwaway Kafka ticket, to see the model's wording. Don't rehearse beat 3 on a throwaway page: its guardrails would stay active on DDGD, raise the beat 5 count, show in the beat 8 list, and could flag the Kafka ticket instead of ADR-016. After the rehearsal, delete the throwaway ticket and its "Proposed exception" page under ADR-016.
+4. Before each take, delete the last take's Kafka ticket, so the overview stays clean, and its "Proposed exception" page under ADR-016, so the page tree in beat 6 shows only one.
+5. Beat 3 can only be recorded once per ADR-016 page. Confirming again adds duplicate guardrails, and the modal then opens with "This page already has 2 active guardrails". To retake beat 3, retire both guardrails, delete the page, and create it again. Simpler: record beat 3 first, keep the first good take, and rehearse beats 4 to 6 after it.
+6. Old draft 4685825, from the 12 Nov exception run on DDGD-3, is private to the app, so no person can open it. No admin path to delete it exists yet. It doesn't show in any beat above, but see the gaps below for the overview.
 
 ### Rehearsal checks
 

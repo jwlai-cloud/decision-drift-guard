@@ -33,7 +33,7 @@ Two parts of the decision above are no longer true. The first part still holds: 
 - **Scopes are wider than the flow alone needs.** `manifest.yml` asks for 13 scopes. The extra ones are for "Load demo data" and for the agent's writes:
   - `manage:jira-project` and `manage:jira-configuration`: create the demo project and write the guardrails project property.
   - `write:space:confluence`: create the demo space.
-  - `write:page:confluence`, `read:label:confluence` and `write:label:confluence`: the proposed exception page and its label, and the decision labels the agent reads.
+  - `write:page:confluence`, `read:label:confluence` and `write:label:confluence`: the demo decision pages, the proposed exception page and its label, and the decision labels the agent reads.
   - `search:confluence`: the agent and Rovo search decision pages.
 
 The Marketplace security self-assessment (#8) must list all 13 scopes and say why each is needed. Dropping the demo-only scopes would need a separate demo setup, which judges would then have to run.
