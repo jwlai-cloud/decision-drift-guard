@@ -53,10 +53,11 @@ forge logs -e development --since 15m
   - Raise the cap for the run (`forge variables set -e development DDG_DAILY_CAP 80`, redeploy), then unset it and redeploy.
 - **Pass rate.** The 10 golden scenarios (a clear conflict, a paraphrased conflict, a superseded decision, a dismissed reason, prompt injection in the work item, and more) are in `src/agent/evals/scenarios.js`.
   - Replay, in `npm test`: 10 of 10 pass.
-  - Live, Sprint 2 run on 18 Nov: 8 of 10 passed, for $0.81 in model calls.
-  - Both failures are fixed since, and are covered in replay:
-    - an unreadable page must be cited as the failed read (#41)
-    - a rejected step must be cited (#42)
+  - Live, Sprint 3 run on 10 Dec: 8 of 10 passed, for $0.84 in model calls. Both Sprint 2 failures (#41, #42) now pass live.
+  - The two failures:
+    - The exception flow did everything right, but the scenario still looks for the word "draft", and the agent now writes "proposed exception page". The check is out of date, not the agent (#70).
+    - The superseded decision got the right verdict, but the agent took "superseded" from a search excerpt without opening the old page, which the prompt requires (#71).
+  - Sprint 2 run on 18 Nov: 8 of 10, for $0.81.
 
 ## Where things are
 
