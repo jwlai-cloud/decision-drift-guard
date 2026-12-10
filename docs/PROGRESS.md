@@ -3,6 +3,14 @@
 Newest first. History before 12 Nov is in the hub's `docs/PROGRESS.md`.
 
 
+## 2026-12-10 (demo script)
+
+**Done**
+- `docs/DEMO.md`: the shot-by-shot demo video script, 4:20 with the Marketplace beat and 4:10 without, about 435 spoken words. The story is an invented example (solo entry). The differentiator frame is the panel's "The decision says" and "This work item says" quotes side by side. It uses the dev site's keys (DDGD-1, 7 and 8) and lists what to set up, and the gaps, before recording.
+- ADR 0003 has a note: storage is not Custom Entities only, and the 13 scopes are listed with reasons.
+- PRD: the exception action is "Request an exception with the agent", and the old demo outline points to `docs/DEMO.md`.
+- Docs only. No code change, no deploy and no model calls.
+
 ## 2026-12-09 (eval pass rate)
 
 **Done**

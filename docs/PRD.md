@@ -27,7 +27,7 @@ Teams write decisions down in Confluence (ADRs, DACI pages), then forget them. T
 - Turn a decision page into one or more guardrails in under a minute, with a human confirming each.
 - Check every new or changed work item in scope automatically.
 - Show a conflict with evidence: the guardrail, the quote, the page link.
-- Keep decisions current: an exception creates a draft superseding decision.
+- Keep decisions current: an exception request becomes a proposed exception page under the decision.
 
 ## Non-goals
 
@@ -41,7 +41,7 @@ Teams write decisions down in Confluence (ADRs, DACI pages), then forget them. T
 3. **Flag:** the issue panel shows "Conflicts with ADR-012: 'Use Postgres for new services'", the quote and a link. The reporter gets a comment.
 4. **Resolve:** three buttons:
    - **Change the work** (dismisses the flag when the work item is edited and rechecked)
-   - **Request exception** (creates a draft Confluence page that supersedes the decision, linked both ways, owner notified)
+   - **Request an exception with the agent** (the Decision agent publishes a "Proposed exception" page under the decision, assigns the work item to the decision's owner and notifies them, each step approved by the person and read back)
    - **Not a conflict** (dismiss with a reason; the reason is fed into future checks for that guardrail)
 5. **Overview:** a project page lists guardrails, open conflicts, exceptions and "not a conflict" rulings.
 
@@ -51,7 +51,7 @@ Teams write decisions down in Confluence (ADRs, DACI pages), then forget them. T
 - Guardrail extraction from a Confluence page with human confirmation
 - Automatic check on Jira create and update, with a scope filter in plain code first
 - Issue panel with evidence and the three resolve actions
-- Exception flow that drafts a superseding decision page
+- Exception flow that proposes an exception page under the decision
 - Load demo data: decision pages, guardrails, and work items that conflict
 - Marketplace listing submitted (privacy policy, security self-assessment, support contact)
 
@@ -70,12 +70,7 @@ Teams write decisions down in Confluence (ADRs, DACI pages), then forget them. T
 
 ## Demo (under 5 minutes)
 
-1. **0:00** Story: a real drift we hit (anonymised), cost in days.
-2. **0:40** Open a decision page, create guardrails, confirm two.
-3. **1:40** Create a ticket that adds MongoDB. Within seconds the panel flags it with the quote.
-4. **2:30** Click "Draft an exception with the agent". It drafts the superseding decision and assigns the owner, each step approved in the panel and read back.
-5. **3:20** Another ticket, flagged wrongly. Dismiss with a reason; the recheck passes.
-6. **4:00** Overview page. Marketplace listing. Close.
+The shot-by-shot script is in `docs/DEMO.md`. It replaces the outline that was here. The story is an invented example, not a real incident, because this is a solo entry.
 
 ## Success criteria (for judging)
 
