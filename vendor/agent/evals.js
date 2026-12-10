@@ -11,6 +11,7 @@ import { memoryKvs, memoryQueue, drain, scriptedChat } from './testing.js';
  * scenario = {
  *   name, goal, input?,
  *   fixtures: { tool_name: (args) => result },   // stands in for each tool's run()
+ *   prechecks?: { tool_name: (args, ctx) => verdict | 'reason' | 'skip' }, // stands in for a write tool's precheck (#49)
  *   decisions?: { tool_name: 'approve' | 'reject' }, // default approve
  *   expect: { status? (default 'done'), grounded? (default true), calls?: ['tool', ...] (successful calls,
  *             in order, others may sit between), notCalled?: [...], cites?: ['X-1'] (an item ID, any call),
@@ -30,8 +31,26 @@ export async function runScenario(agentConfig, scenario, { chat, capKvs } = {}) 
     return res;
   };
   const calls = [];
+  // A write tool's precheck may read Jira or Confluence, which evals never touch (#49). A scenario can stand in
+  // for it: a function, a reason string (refuses), or 'skip' to leave it out. With no entry the tool's own
+  // precheck runs, so a pure rule keeps its coverage, and one that needs the network fails closed (refuses),
+  // which shows up as a failing scenario rather than silently passing.
+  const prechecks = scenario.prechecks ?? {};
+  if (typeof prechecks !== 'object' || Array.isArray(prechecks)) throw new Error('prechecks must be an object of tool names');
+  for (const [name, p] of Object.entries(prechecks)) {
+    const t = agentConfig.tools.find((x) => x.name === name);
+    if (!t?.precheck) throw new Error(`prechecks.${name}: ${t ? 'that tool has no precheck' : 'no such tool'}`);
+    if (!(typeof p === 'function' || (typeof p === 'string' && p.trim()))) throw new Error(`prechecks.${name}: use a function, a reason string, or 'skip'`);
+  }
+  const precheckFor = (t) => {
+    if (!Object.hasOwn(prechecks, t.name)) return t.precheck;
+    const p = prechecks[t.name];
+    if (p === 'skip') return undefined;
+    return typeof p === 'function' ? p : async () => p;
+  };
   const tools = agentConfig.tools.map((t) => ({
     ...t,
+    precheck: precheckFor(t),
     run: async (args, ctx) => {
       if (!Object.hasOwn(scenario.fixtures ?? {}, t.name)) throw new Error(`no fixture for ${t.name}`);
       const f = scenario.fixtures[t.name];
@@ -100,7 +119,8 @@ const sameSecret = (given, expected) => typeof given === 'string' && timingSafeE
 
 // Forge's per-site, per-minute token limit. The real text seen in the apps: "reached its limit of 500000 tokens
 // for model anthropic.claude-sonnet-5". "token usage limit" covers the shorter wording in Tenure's report.
-export const isTokenLimit = (text) => /token usage limit|limit of \d+ tokens/i.test(String(text ?? ''));
+// "model token limit reached" is the LLM wrapper's own fallback reason (safeReason) for the same thing.
+export const isTokenLimit = (text) => /token usage limit|limit of \d+ tokens|model token limit reached/i.test(String(text ?? ''));
 
 const PENDING_TIMEOUT_MS = 330_000; // longer than the consumer's 300 s: a pending result older than this never came
 
@@ -158,7 +178,7 @@ export function liveEvalHandlers({ agentConfig, scenarios, chat, kvs, queue, che
         await kvs.set(`evals:claim:${n}:${nonce}`, 1, { keyPolicy: 'FAIL_IF_EXISTS', ttl: { value: 1, unit: 'DAYS' } });
       } catch (e) {
         // A KVS fault also skips: never risk a second paid run. The scenario then reads notrun after 330 s.
-        log({ eval: n, skipped: isTaken(e) ? 'already claimed' : 'claim failed (KVS error)', error: String(e?.message ?? e) });
+        log({ eval: n, skipped: isTaken(e) ? 'already claimed' : 'claim failed (KVS error)', errorType: e?.name ?? 'Error' });
         return;
       }
       let result;
@@ -176,12 +196,11 @@ export function liveEvalHandlers({ agentConfig, scenarios, chat, kvs, queue, che
         const failures = [...out.failures, ...extra];
         const pass = failures.length === 0;
         const limited = !pass && (isTokenLimit(run.reason) || failures.some(isTokenLimit));
-        const { summary, claims, dropped } = run.answer ?? {};
         result = { state: limited ? 'notrun' : pass ? 'pass' : 'fail', name, failures, reason: run.reason, answer: run.answer, usage: run.usage, costUsd: run.costUsd, recording };
-        log({ eval: name, state: result.state, failures, ...(!pass && { reason: run.reason, answer: { summary, claims, dropped } }) });
+        log({ eval: name, state: result.state, failures: failures.length }); // details (failures, answer) stay in KVS: no model text in logs
       } catch (e) {
         result = { state: isTokenLimit(e?.message) ? 'notrun' : 'fail', failures: [String(e?.message ?? e)], threw: true };
-        log({ eval: n, state: result.state, error: String(e?.message ?? e) });
+        log({ eval: n, state: result.state, errorType: e?.name ?? 'Error' });
       }
       // One cost line per scenario that actually ran (#43), so a live eval's spend is in forge logs. Logged before
       // the "still current?" check: a run a newer start replaced still spent money. Stale and redelivered jobs
@@ -195,7 +214,7 @@ export function liveEvalHandlers({ agentConfig, scenarios, chat, kvs, queue, che
         try {
           await kvs.set(key(n), { state: result.state, failures: result.failures, nonce, at: now(), recordingNotSaved: String(e?.message) }); // e.g. over 240 KB
         } catch (e2) {
-          log({ eval: n, state: result.state, resultNotSaved: String(e2?.message) });
+          log({ eval: n, state: result.state, resultNotSaved: e2?.name ?? 'Error' });
         }
       }
     },
