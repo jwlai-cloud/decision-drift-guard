@@ -8,6 +8,7 @@ import { asApp, getIssue, addComment } from './atlassian.js';
 import { kvs, getCheck, setCheck, setJob, guardrailsForProject } from './store.js';
 import { issueText } from './lib/text.js';
 import { inScope } from './lib/scope.js';
+import { supersededPages } from './agent/allowlist.js';
 import { EXTRACT_SYSTEM, extractUser, validateProposals, verifyProposals, fallbackProposals } from './lib/extract.js';
 import { CHECK_SYSTEM, checkUser, validateCheck, resolveCheck } from './lib/check.js';
 
@@ -28,10 +29,13 @@ export const enqueue = (body, delayInSeconds) => queue.push({ body, ...(delayInS
 export async function issueState(issueId) {
   const issue = await getIssue(asApp(), issueId);
   const text = issueText(issue.summary, issue.description);
-  const all = await guardrailsForProject(issue.projectKey);
-  const guardrails = all
-    .filter((g) => inScope(g, issue))
-    .sort((a, b) => a.id.localeCompare(b.id));
+  const all = (await guardrailsForProject(issue.projectKey)).filter((g) => inScope(g, issue));
+  // #75: a superseded decision no longer binds work, as in the agent. One CQL search per state, as the app.
+  // If the search fails, keep every guardrail: a missed flag is worse than a stale one.
+  const superseded = new Set(
+    await supersededPages(asApp(), all.map((g) => g.pageId)).catch((e) => (console.warn(`superseded check failed: ${e.message}`), [])),
+  );
+  const guardrails = all.filter((g) => !superseded.has(String(g.pageId))).sort((a, b) => a.id.localeCompare(b.id));
   const fingerprint = guardrails.map((g) => `${g.id}:${(g.dismissReasons ?? []).length}`).join(',');
   return { issue, text, guardrails, hash: hash(`${text}|${fingerprint}`) };
 }
@@ -75,7 +79,9 @@ export async function runCheck(issueId) {
     await addComment(asApp(), issue.id, [
       ['Decision Drift Guard: this work item may conflict with a team decision.'],
       ['Guardrail: ', g.text],
-      ['The decision says: \u201c', g.quote, '\u201d ', ...(g.pageUrl ? [{ text: g.pageTitle || 'Open the decision', href: g.pageUrl }] : [])],
+      // #74: everyone who can see the work item sees this comment, so no decision quote or page title:
+      // Confluence checks access when the link is opened. The panel shows the quote to people who can open the page.
+      ...(g.pageUrl ? [[{ text: 'Open the decision', href: g.pageUrl }]] : []),
       ['This work item says: \u201c', conflict.issueQuote, '\u201d'],
       ['Open the Decision Drift Guard panel on this work item to change the work, request an exception or mark it as not a conflict.'],
     ]).catch((e) => console.warn(`could not comment on ${issue.key}: ${e.message}`));

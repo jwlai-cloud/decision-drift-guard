@@ -43,3 +43,20 @@ test('projectOverview leaves out hidden, deleted and done work, and retired guar
   const noUrl = projectOverview('DDGD', guardrails, [{ projectKey: 'DDGD', issueKey: 'DDGD-8', status: 'conflict', guardrailId: 'g1', exception: { title: 't' } }], visible);
   assert.equal(noUrl.exceptions[0].url, null);
 });
+
+test('projectOverview hides the model reason for pages the viewer cannot open (#74)', () => {
+  const gs = [{ id: 'g1', text: 'Use Postgres', status: 'active', pageId: '7' }, { id: 'g3', text: 'Secret rule', status: 'active', pageId: '99' }];
+  const cs = [
+    { projectKey: 'DDGD', issueKey: 'DDGD-3', status: 'conflict', guardrailId: 'g1', reason: 'adds MongoDB', checkedAt: '1' },
+    { projectKey: 'DDGD', issueKey: 'DDGD-5', status: 'conflict', guardrailId: 'g3', reason: 'restates the secret decision', checkedAt: '2' },
+  ];
+  const o = projectOverview('DDGD', gs, cs, visible, { openable: new Set(['7']) });
+  assert.deepEqual(o.openFlags.map((f) => [f.issueKey, f.reason]), [['DDGD-5', ''], ['DDGD-3', 'adds MongoDB']]);
+});
+
+test('projectOverview drops open flags from superseded decisions (#75)', () => {
+  const gs = [{ id: 'g1', text: 'Use MongoDB', status: 'active', pageId: '8' }];
+  const cs = [{ projectKey: 'DDGD', issueKey: 'DDGD-3', status: 'conflict', guardrailId: 'g1', checkedAt: '1' }];
+  assert.equal(projectOverview('DDGD', gs, cs, visible).openFlags.length, 1);
+  assert.equal(projectOverview('DDGD', gs, cs, visible, { superseded: new Set(['8']) }).openFlags.length, 0);
+});

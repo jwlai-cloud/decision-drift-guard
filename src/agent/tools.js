@@ -4,7 +4,7 @@
 // Every Jira and Confluence call goes through ctx.asApp(), as the contract says for now.
 import { route } from '@forge/api';
 import { jira, confluence, readProjectGuardrails } from '../atlassian.js';
-import { pageAllowed } from './allowlist.js';
+import { pageAllowed, SUPERSEDED_LABELS } from './allowlist.js';
 import { hooks } from './hooks.js';
 import { storageToText, adfToText, issueText, norm } from '../lib/text.js';
 
@@ -18,8 +18,6 @@ const ACCOUNT_ID = { type: 'string', pattern: '^[A-Za-z0-9:_-]{1,128}$', descrip
 const PROJECT_KEY = { type: 'string', pattern: '^[A-Z][A-Z0-9_]{0,9}$', description: 'Jira project key, e.g. DDGD' };
 
 // Only tool objects are exported: the runtime registers Object.values(import * as tools).
-// A decision is superseded when its page carries one of these labels.
-const SUPERSEDED_LABELS = ['superseded', 'decision-superseded'];
 // #57: an exception the agent proposed. It is a published page (so people can open it) but not a
 // decision until someone accepts it, so it never counts as current.
 const PROPOSED_LABEL = 'proposed-exception'; // not exported: only tool objects are

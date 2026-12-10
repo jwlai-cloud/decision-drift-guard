@@ -9,7 +9,7 @@ import { liveEvals } from './agent/evals/live.js';
 import { rovoAction } from './rovo/actions.js';
 import * as tools from './agent/tools.js';
 import { Queue } from '@forge/events';
-import { buildAllowlist } from './agent/allowlist.js';
+import { buildAllowlist, openablePages, supersededPages } from './agent/allowlist.js';
 import { guardrailsForProject } from './store.js';
 import { kvs, getCheck, setCheck, getJob, setJob, getGuardrail, saveGuardrail, retireGuardrail, guardrailsForPage, addDismissReason } from './store.js';
 import { enqueue, issueState, runCheck, runExtract } from './jobs.js';
@@ -24,7 +24,7 @@ import { withException } from './lib/exception.js';
 import { isOpen, isAbandoned, STALE_CANCELLER } from './lib/runs.js';
 import { assertCanEditPage, assertCanEditProject, assertCanEditIssue, assertCanAddChildPage, assertIssuePermissions } from './permissions.js';
 import { allChecks, allExceptions, getException, getVerdict, allVerdicts } from './store.js';
-import { currentVerdict, agentConflicts } from './lib/verdict.js';
+import { currentVerdict, agentConflicts, hideDecision } from './lib/verdict.js';
 
 const resolver = new Resolver();
 const STALE_MS = 90_000;
@@ -122,9 +122,21 @@ async function panelState(issueId, { force = false, viewer } = {}) {
     await setCheck(state.issue.id, check);
     await enqueue({ type: 'check', issueId: state.issue.id });
   }
-  const guardrail = check.guardrailId ? state.guardrails.find((g) => g.id === check.guardrailId) ?? (await getGuardrail(state.issue.projectKey, check.guardrailId)) : undefined;
+  const found = check.guardrailId ? state.guardrails.find((g) => g.id === check.guardrailId) ?? (await getGuardrail(state.issue.projectKey, check.guardrailId)) : undefined;
   const agentVerdict = currentVerdict(await getVerdict(state.issue.id), state.hash, viewer); // #55
-  return { check: withException(check, await getException(state.issue.id)), guardrail, guardrailsInScope: state.guardrails.length, agentVerdict };
+  const { guardrail, check: shown } = await forViewer(found, check);
+  return { check: withException(shown, await getException(state.issue.id)), guardrail, guardrailsInScope: state.guardrails.length, agentVerdict };
+}
+
+// #74: the guardrail was read as the app. Its quote, page title and the model's reason (which can
+// restate the decision) are shown only to people who can open the decision page. A failed check hides them.
+async function forViewer(guardrail, check) {
+  if (!guardrail?.pageId) return { guardrail, check };
+  const ok = await openablePages(asUser(), [guardrail.pageId]).then(
+    (ids) => ids.includes(String(guardrail.pageId)),
+    (e) => (console.warn(`page access check failed: ${e.message}`), false),
+  );
+  return ok ? { guardrail, check } : hideDecision(guardrail, check);
 }
 
 const issueIdOf = (context) => {
@@ -273,7 +285,13 @@ resolver.define('projectOverview', async ({ context }) => {
   }
   const exByKey = new Map((await allExceptions()).map((e) => [e.issueKey, e]));
   const merged = checks.map((c) => withException(c, exByKey.get(c?.issueKey)));
-  return { ...projectOverview(projectKey, await guardrailsForProject(projectKey), merged, visible, { truncated: truncated || keys.length > 100 }), agentConflicts: agentConflicts(verdicts, projectKey, visible, new Map(checks.filter((c) => c?.issueKey).map((c) => [c.issueKey, c.hash]))), siteUrl: context.siteUrl ?? '' };
+  const guardrails = await guardrailsForProject(projectKey);
+  // #74: the model's reason can restate a decision, so it is shown only for pages the viewer can open.
+  const pageIds = guardrails.map((g) => g.pageId);
+  const openable = new Set(await openablePages(asUser(), pageIds).catch(() => []));
+  // #75: a flag from a superseded decision is no longer open; the next check of that work item clears it.
+  const superseded = new Set(await supersededPages(asApp(), pageIds).catch(() => []));
+  return { ...projectOverview(projectKey, guardrails, merged, visible, { truncated: truncated || keys.length > 100, openable, superseded }), agentConflicts: agentConflicts(verdicts, projectKey, visible, new Map(checks.filter((c) => c?.issueKey).map((c) => [c.issueKey, c.hash]))), siteUrl: context.siteUrl ?? '' };
 });
 
 // ---------- Rovo: Decision Check agent and the "check against decisions" skill (#7, #19) ----------

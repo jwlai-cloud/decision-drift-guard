@@ -4,15 +4,17 @@
 // guardrails: the project property rows. checks: stored check values (they carry projectKey).
 // visible: Map issueKey -> { done }, from a Jira search run as the viewer. Work items the viewer
 // can't see are left out, and so are deleted ones (no search hit).
-export function projectOverview(projectKey, guardrails, checks, visible, { truncated = false } = {}) {
+// openable: page IDs the viewer can open. The model's reason is left out for other pages (#74).
+// superseded: page IDs labelled superseded. Their flags are not open flags (#75).
+export function projectOverview(projectKey, guardrails, checks, visible, { truncated = false, openable, superseded = new Set() } = {}) {
   const byId = new Map(guardrails.map((g) => [g.id, g]));
   const mine = checks.filter((c) => c?.projectKey === projectKey && visible.has(c.issueKey));
-  const live = (c) => byId.get(c.guardrailId)?.status === 'active' && !visible.get(c.issueKey).done;
+  const live = (c) => byId.get(c.guardrailId)?.status === 'active' && !superseded.has(String(byId.get(c.guardrailId)?.pageId)) && !visible.get(c.issueKey).done;
   const flag = (c) => ({
     issueKey: c.issueKey,
     guardrailId: c.guardrailId,
     guardrail: byId.get(c.guardrailId)?.text ?? '(guardrail no longer exists)',
-    reason: c.reason ?? '',
+    reason: !openable || openable.has(String(byId.get(c.guardrailId)?.pageId)) ? (c.reason ?? '') : '',
     checkedAt: c.checkedAt,
   });
   const newestFirst = (a, b) => String(b.checkedAt ?? '').localeCompare(String(a.checkedAt ?? ''));

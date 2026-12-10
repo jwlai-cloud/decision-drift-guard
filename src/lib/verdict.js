@@ -44,3 +44,10 @@ export const agentConflicts = (verdicts, projectKey, visible, checkHashByKey) =>
     .filter((v) => checkHashByKey.get(v.issueKey) === v.hash)
     .sort((a, b) => String(b.at).localeCompare(String(a.at)))
     .map((v) => ({ issueKey: v.issueKey, at: v.at }));
+
+// #74: for a viewer who can't open the decision page. Keeps the rule and the link (Confluence checks
+// access when it is opened); drops the quote, the page title and the model's reason, which can restate the decision.
+export const hideDecision = (g, check) => ({
+  guardrail: { id: g.id, text: g.text, pageUrl: g.pageUrl, status: g.status, hidden: true },
+  check: { ...check, reason: '' },
+});

@@ -116,7 +116,7 @@ const App = () => {
       {check?.status === 'conflict' && (
         <Stack space="space.150">
           <SectionMessage appearance="warning" title={`Conflicts with ${guardrail?.pageTitle ?? 'a team decision'}`}>
-            <Text>{check.reason}</Text>
+            <Text>{guardrail?.hidden ? "You can't open the decision page, so its words are hidden here." : check.reason}</Text>
           </SectionMessage>
           <Stack space="space.050">
             <Heading as="h4">Guardrail</Heading>
@@ -124,9 +124,11 @@ const App = () => {
           </Stack>
           <Stack space="space.050">
             <Heading as="h4">The decision says</Heading>
-            <Text>
-              <Em>“{guardrail?.quote}”</Em>
-            </Text>
+            {!guardrail?.hidden && (
+              <Text>
+                <Em>“{guardrail?.quote}”</Em>
+              </Text>
+            )}
             {guardrail?.pageUrl && (
               <Text>
                 <Link href={guardrail.pageUrl} openNewTab>
