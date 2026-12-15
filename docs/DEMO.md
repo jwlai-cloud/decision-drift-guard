@@ -7,7 +7,7 @@ The shot-by-shot script for the Codegeist 2026 demo video of Decision Drift Guar
 - **Entry:** a solo, individual entry. Say "I", never "we" or "our team".
 - **Audio:** voice-over only. No third-party music, logos or trademarks beyond the Atlassian products the app runs in.
 - **Scoring:** Technological Implementation, Design, Potential Impact, Innovation/Idea, Presentation.
-- **Differentiator frame:** the issue panel on the new Kafka work item, holding "The decision says" and "This work item says" side by side, with the link to ADR-016 (beat 5). Hold it for 4 seconds with no cut.
+- **Differentiator frame:** the issue panel on the new Kafka work item, holding "The decision says" and "This work item says" together, with the link to ADR-016 (beat 5). Hold it for 4 seconds with no cut.
 
 ## Story
 
@@ -47,7 +47,7 @@ Timings assume about 150 spoken words a minute. The voice-over counts are in bra
 
 - **Click path:** open the **Decision Drift Guard** panel from the apps button under the title. The panel reads "Checking this work item against N guardrails…". Cut the wait, usually a few seconds. The panel then shows "Conflicts with ADR-016…", the "Guardrail" heading, "The decision says" with the page quote, and "This work item says" with the ticket's quote.
 - **Hold:** 4 seconds on "The decision says" and "This work item says" together. Zoom in during the edit so both quotes fill the frame.
-- **Voice-over:** "Within seconds, the panel flags it. Here's the rule, the decision's own words, and the sentence in the ticket that breaks it, side by side, with a link to the page. Plain code filters by project, components and labels first, so the model only checks rules that apply. The app also comments on the work item."
+- **Voice-over:** "Within seconds, the panel flags it. Here's the rule, the decision's own words, and the sentence in the ticket that breaks it, one above the other, with a link to the page. Plain code filters by project, components and labels first, so the model only checks rules that apply. The app also comments on the work item."
 - **Note:** the comment is posted by the app. Show it only if it is already on screen; don't scroll for it.
 
 ### 6. Three ways out: an exception, approved step by step (2:05 to 2:45) [58 words]

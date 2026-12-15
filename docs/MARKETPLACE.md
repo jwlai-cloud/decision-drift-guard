@@ -32,8 +32,8 @@ The Codegeist "Best Marketplace published app" bonus needs a listing that is pub
 
 **Highlight 2**
 - Title [50]: Catch drift when the work is written
-- Summary [220]: When a work item is created or changed, it is checked against the guardrails in scope. A conflict shows "The decision says" and "This work item says" side by side, with a link to the decision.
-- Screenshot: the issue panel with the two quotes side by side (demo beat 5).
+- Summary [220]: When a work item is created or changed, it is checked against the guardrails in scope. A conflict shows "The decision says" and, below it, "This work item says", with a link to the decision.
+- Screenshot: the issue panel with both quotes, one above the other (demo beat 5).
 
 **Highlight 3**
 - Title [50]: Change the work, or record an exception
@@ -61,7 +61,7 @@ The Codegeist "Best Marketplace published app" bonus needs a listing that is pub
 > First Marketplace release.
 > - Create guardrails from a Confluence decision page, each confirmed by a person.
 > - Automatic check of new and changed Jira work items, with a comment on new conflicts.
-> - Issue panel with both quotes side by side, and the Decision agent for checks and exceptions.
+> - Issue panel with both quotes, one above the other, and the Decision agent for checks and exceptions.
 > - Review guardrails when a decision page changes.
 > - Project overview page.
 > - Decision Check Rovo agent and a reusable "check against decisions" skill.
