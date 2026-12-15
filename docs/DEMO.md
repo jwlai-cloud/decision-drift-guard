@@ -79,7 +79,7 @@ Timings assume about 150 spoken words a minute. The voice-over counts are in bra
 
 - **On screen:** the Marketplace listing page, or the Marketplace review ticket.
 - **Voice-over:** "Decision Drift Guard is submitted to the Atlassian Marketplace, for the Marketplace bonus. Here's the listing and its review ticket."
-- **Gap:** this beat is true only once issues #8 (prepare the listing) and #9 (submit it) are done. Both are open today. Until then, cut this beat and end at 4:00.
+- **Gap:** this beat is true only once issue #9 (submit the listing) is done. #8 (prepare the listing) is done; #9 is open today. Until then, cut this beat and end at 4:00.
 
 ### 11. Close (4:10 to 4:20) [21 words]
 
@@ -114,8 +114,8 @@ Timings assume about 150 spoken words a minute. The voice-over counts are in bra
 ### Right before recording
 
 1. The coordinator raises the production cap and deploys (see "Model calls").
-2. Open DDGD-1 and DDGD-7. Their panels have no stored check on production, so opening each one starts a check. Wait for the result: DDGD-1 should flag ADR-012, and DDGD-7 should show "No conflict with confirmed guardrails".
-3. Record beat 3 first, on ADR-016, once. Pick project DDGD for both guardrails. Beat 3 can only be recorded once per page: confirming again adds duplicates, and the modal then opens with "This page already has 2 active guardrails". To retake it, retire both guardrails, delete the page, and create it again.
+2. Record beat 3 first, on ADR-016, once. Pick project DDGD for both guardrails. Beat 3 can only be recorded once per page: confirming again adds duplicates, and the modal then opens with "This page already has 2 active guardrails". To retake it, retire both guardrails, delete the page, and create it again.
+3. After beat 3, open DDGD-1 and DDGD-7. Their panels have no stored check on production, so opening each one starts a check. Opening them before beat 3 would only check them twice, since beat 3's guardrails change what they are checked against. Wait for the result: DDGD-1 should flag ADR-012, and DDGD-7 should show "No conflict with confirmed guardrails".
 4. The panel will say it checked 5 guardrails (three from ADR-012, two from ADR-016). Say "its guardrails" in beat 5, or put ADR-016's guardrails on a component and give the Kafka ticket that component.
 5. Rehearse beats 4 to 6 on a throwaway Kafka ticket to see the model's wording. Don't rehearse beat 3 on a throwaway page: its guardrails would stay active on DDGD and show in beats 5 and 8.
 6. After the rehearsal, and before each take, delete the last Kafka ticket and its "Proposed exception" page under ADR-016.
@@ -135,7 +135,7 @@ If the page has to be made again, create it in the **Decision Drift Guard demo**
 
 What the video must not claim, or must cut, until these are fixed:
 
-- **Marketplace bonus (beat 10):** issues #8 and #9 are open. No listing and no review ticket exist yet. Cut beat 10 until both are done.
+- **Marketplace bonus (beat 10):** #8 (listing text) is done; #9 (submit) is open. No submitted listing and no review ticket exist yet. Cut beat 10 until #9 is done.
 - **Rovo starters:** the manifest's starters name DDGD-1, DDGD-2 and DDGD-3. On the demo site, DDGD-2 and DDGD-3 hold older work, so beat 7 types the question instead of clicking a starter. A judge on a fresh site gets DDGD-1 to 3, which match.
 - **Model wording:** beats 3, 5, 6 and 7 show model output. Labels and buttons are fixed in code; the sentences the model writes are not.
 - **Not checked on the site since 9 Dec:** a full exception run with the new proposal page (PR 67), the agent verdict in the panel, and a second user's view. Rehearsal covers all three.
