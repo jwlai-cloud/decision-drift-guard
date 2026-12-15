@@ -9,7 +9,7 @@ The Codegeist "Best Marketplace published app" bonus needs a listing that is pub
 1. **Partner account.** Create the Marketplace partner profile with your personal account, not a work one. At least one contact must be registered in the Atlassian Developer Community. Partner verification starts as a separate ticket.
 2. **Support email.** Use a shared or alias address, not your personal inbox, for example a new Gmail alias. Put it in the listing and the partner profile.
 3. **Security contact.** The same address works. It needs an account in Atlassian's security ticket system (AMS), which Atlassian invites you to.
-4. **Production deploy.** Production is not deployed yet. `DDG_DAILY_CAP` is already 20 there (checked with `forge variables list -e production` on 10 Dec). Deploy production and install it on the dev site to check it.
+4. **Production deploy.** Done on 15 Dec: version 2.0.0, with `DDG_DAILY_CAP` 20 and no `EVAL_TOKEN`. Not installed on any site yet.
 5. **Sharing on.** Turn on sharing for the app in the developer console.
 6. **Assets.** Logo (144×144 PNG), banner (1120×548) and up to three highlight screenshots (1840×900) from the list below. Free apps may skip them, but listings without them look unfinished.
 7. **Fill the form** from the sections below, accept the Marketplace Partner Agreement, and submit.

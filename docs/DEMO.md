@@ -92,7 +92,7 @@ Timings assume about 150 spoken words a minute. The voice-over counts are in bra
 
 ### Install and site
 
-- Record on `one-atlas-vzzq.atlassian.net`, which has the development install of version 6.24.0 on Jira and Confluence. Check that `forge install list -e development` shows both installs as up to date.
+- Record on `one-atlas-vzzq.atlassian.net`, which has the development install (6.28.0 on 15 Dec) on Jira and Confluence. Check that `forge install list -e development` shows both installs as up to date.
 - Use the built-in Browser pane or a clean browser profile. Hide bookmarks and other tabs.
 - Dev installs may show the app with a development label. Note it in the video description, or record on a production install if there is one by then.
 
@@ -106,7 +106,7 @@ Timings assume about 150 spoken words a minute. The voice-over counts are in bra
 ### Demo data
 
 1. In Confluence, open **Apps → Decision Drift Guard** and click **Load demo data**. It creates nothing twice. On the dev site, it lists DDGD-1 (MongoDB, conflicts with a guardrail), DDGD-7 (cron job, conflicts with ADR-015) and DDGD-8 (catalogue to Postgres, ADR-007 is superseded). Check that the success message lists these keys. If it lists others, use those keys in beat 7.
-2. Create the page for beats 2 and 3 by hand in the **Decision Drift Guard demo** space (key `DDGDEMO`). Title: "ADR-016: Services share one event bus". Add the label `adr`. Body:
+2. Create the page for beats 2 and 3 by hand in the **Decision Drift Guard demo** space (key `DDGDEMO`). Done on 15 Dec: page 13238273, labelled `adr`, no guardrails yet. Title: "ADR-016: Services share one event bus". Add the label `adr`. Body:
    - **Status:** Accepted, March 2026.
    - **Context:** Three teams run their own message brokers. On-call engineers cannot support all of them.
    - **Decision:** "Services must publish and consume events through the shared event bus. Teams must not run their own Kafka or RabbitMQ clusters." And: "Every event must have a schema registered in the schema registry before it is published."
@@ -130,6 +130,5 @@ What the video must not claim, or must cut, until these are fixed:
 - **Rovo starters:** the manifest's starters name DDGD-1, DDGD-2 and DDGD-3. On the dev site, DDGD-2 and DDGD-3 hold older work, so beat 7 types the question instead of clicking a starter. A judge on a fresh site gets DDGD-1 to 3, which match.
 - **Old draft 4685825 and DDGD-3's exception record:** the draft can only be deleted by the app, and no reset removes it or the exception record that points to it. Needs a small demo-reset change (a code PR) if the overview has to be clean.
 - **Model wording:** beats 3, 5, 6 and 7 show model output. Labels and buttons are fixed in code; the sentences the model writes are not.
-- **Prompt changes since the last live eval:** the check prompt and the agent rules changed on 9 and 10 Dec. They are first tested in the paid eval planned for 11 Dec. Record after that eval passes.
 - **Not checked on the site since 9 Dec:** a full exception run with the new proposal page (PR 67), the agent verdict in the panel, and a second user's view. Rehearsal covers all three.
-- **No numbers on screen yet:** the only measured numbers are the live-eval pass rate (8 of 10 on 18 Nov) and the cost per run. Add the 11 Dec eval result to beat 9 if it is better and on record in `docs/PROGRESS.md`.
+- **No numbers on screen yet:** the only measured numbers are the live-eval pass rate (8 of 10 on 10 Dec, for $0.84) and the cost per run. Add them to beat 9 if there is room.
