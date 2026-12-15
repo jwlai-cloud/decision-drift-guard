@@ -4,6 +4,12 @@ Newest first. History before 12 Nov is in the hub's `docs/PROGRESS.md`.
 
 
 
+## 15 Dec: production deploy and Devpost text (#13)
+
+- Production deployed from `main`: version 2.0.0. `DDG_DAILY_CAP` is 20 and no `EVAL_TOKEN` is set. Not installed on any site; sharing is still off.
+- `docs/SUBMISSION.md`: the Devpost text. An independent review checked its claims against the code; its fixes are in.
+- Demo prep on the dev site: ADR-016 created in `DDGDEMO` with the `adr` label (no guardrails yet). DDGD-1 reads "Not checked yet" and needs a recheck once the cap is raised.
+
 ## 10 Dec: Marketplace review gaps (#74, #75, #76)
 
 - Decision quotes follow page access (#74). The issue panel shows the quote, page title and reason only to people who can open the decision page. The conflict comment no longer quotes the decision. The project page hides the reason for pages the viewer can't open.
@@ -17,7 +23,7 @@ Newest first. History before 12 Nov is in the hub's `docs/PROGRESS.md`.
 - `docs/MARKETPLACE.md`: every listing field, under its limit; links; Privacy & Security answers; one justification per scope; the steps to submit.
 - `PRIVACY.md`: the privacy policy the listing links to.
 - An independent review checked each claim against the code. Its fixes are in. Three gaps it found are now issues: quotes shown outside page restrictions (#74), the auto-check ignores superseded pages (#75), and whether `manage:jira-configuration` is needed (#76).
-- Still needed from the developer: partner account, support email, production deploy, sharing on, submit (#9).
+- Still needed from the developer: partner account, support email, sharing on, submit (#9). Production was deployed on 15 Dec.
 
 ## 2026-12-10 (cost controls)
 
