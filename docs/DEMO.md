@@ -3,7 +3,7 @@
 The shot-by-shot script for the Codegeist 2026 demo video of Decision Drift Guard.
 
 - **Target length:** 4:20. Devpost rules: under 5 minutes, and judges stop watching at 5:00.
-- **Where:** a public YouTube video showing the real app on the dev site, `one-atlas-vzzq.atlassian.net`.
+- **Where:** a public YouTube video showing the real app on the demo site, `one-atlas-vzzq.atlassian.net`.
 - **Entry:** a solo, individual entry. Say "I", never "we" or "our team".
 - **Audio:** voice-over only. No third-party music, logos or trademarks beyond the Atlassian products the app runs in.
 - **Scoring:** Technological Implementation, Design, Potential Impact, Innovation/Idea, Presentation.
@@ -59,7 +59,7 @@ Timings assume about 150 spoken words a minute. The voice-over counts are in bra
 ### 7. Beyond the guardrails: an unpinned decision and a superseded one (2:45 to 3:20) [49 words]
 
 - **Click path, part 1:** open **DDGD-7** ("Add a nightly cron job on the checkout server to clear expired carts"). In the panel, the fast check shows "No conflict with confirmed guardrails". Click **Check with the agent**. Cut the run. The panel shows "The Decision agent found a conflict with a decision".
-- **Click path, part 2:** open Rovo chat, pick the **Decision Check** agent, and type "Is DDGD-8 blocked by ADR-007?". Don't click a starter: the starters name DDGD-2 and DDGD-3, which hold other work on the dev site. The answer says no conflict, because ADR-007 is superseded by ADR-012.
+- **Click path, part 2:** open Rovo chat, pick the **Decision Check** agent, and type "Is DDGD-8 blocked by ADR-007?". Don't click a starter: the starters name DDGD-2 and DDGD-3, which hold older work on the demo site. The answer says no conflict, because ADR-007 is superseded by ADR-012.
 - **Hold:** 3 seconds on the Rovo answer saying ADR-007 is superseded.
 - **Voice-over:** "Not every decision has a guardrail yet. The Decision agent searches decision pages too, and finds that this cron job goes against ADR-015. The same check runs in Rovo chat, as a Rovo agent any team can ask. And a decision that was superseded never counts as a conflict."
 - **Note:** both answers come from a model, so the wording changes between runs. Record until the answer names ADR-015 (part 1) and says ADR-007 is superseded (part 2).
@@ -92,43 +92,51 @@ Timings assume about 150 spoken words a minute. The voice-over counts are in bra
 
 ### Install and site
 
-- Record on `one-atlas-vzzq.atlassian.net`, which has the development install (6.28.0 on 15 Dec) on Jira and Confluence. Check that `forge install list -e development` shows both installs as up to date.
+- Record on the production install on `one-atlas-vzzq.atlassian.net`. Since 15 Dec it has production version 2 on Jira and Confluence, and no development install. Check that `forge install list` shows both production installs as up to date.
+- The app title shows no "(DEVELOPMENT)" label: checked on the Confluence app page and the Jira project page on 15 Dec.
 - Use the built-in Browser pane or a clean browser profile. Hide bookmarks and other tabs.
-- Dev installs may show the app with a development label. Note it in the video description, or record on a production install if there is one by then.
+- With no development install, live evals can't run on this site. Reinstall development after recording if they're needed again.
 
 ### Model calls
 
-- `DDG_DAILY_CAP` is 0 on dev today, so no check, extraction or agent run calls a model. Beats 3, 5, 6 and 7 need model calls.
-- Before recording, the coordinator approves a cap and sets it: `forge variables set -e development DDG_DAILY_CAP 100`, then `forge deploy -e development`.
+- Production's `DDG_DAILY_CAP` is 20 calls per install per day. Beats 3, 5, 6 and 7 need model calls, and opening a work item's panel with no stored check starts one.
+- Before recording, the coordinator approves a cap and sets it: `forge variables set -e production DDG_DAILY_CAP 100`, then `forge deploy -e production`.
 - Expected spend per take: about $0.04 to $0.07 per agent check run and about $0.12 per exception run (from the November runs), plus a few cents for extraction and the fast check. Budget about $0.50 for two takes. The cap counts calls, not dollars: an agent run can make up to 10 calls, and one take needs about 20 on the Jira install, so 100 covers a rehearsal and two takes.
-- After recording, set the cap back to 0 and redeploy: `forge variables set -e development DDG_DAILY_CAP 0`, then `forge deploy -e development`. Don't unset it: unset means the default of 50 calls a day.
+- After recording, set the cap back to 20 and redeploy: `forge variables set -e production DDG_DAILY_CAP 20`, then `forge deploy -e production`. Don't unset it: unset means the default of 50 calls a day.
 
-### Demo data
+### Done on 15 Dec, with no model calls
 
-1. In Confluence, open **Apps → Decision Drift Guard** and click **Load demo data**. It creates nothing twice. On the dev site, it lists DDGD-1 (MongoDB, conflicts with a guardrail), DDGD-7 (cron job, conflicts with ADR-015) and DDGD-8 (catalogue to Postgres, ADR-007 is superseded). Check that the success message lists these keys. If it lists others, use those keys in beat 7.
-2. Create the page for beats 2 and 3 by hand in the **Decision Drift Guard demo** space (key `DDGDEMO`). Done on 15 Dec: page 13238273, labelled `adr`, no guardrails yet. Title: "ADR-016: Services share one event bus". Add the label `adr`. Body:
-   - **Status:** Accepted, March 2026.
-   - **Context:** Three teams run their own message brokers. On-call engineers cannot support all of them.
-   - **Decision:** "Services must publish and consume events through the shared event bus. Teams must not run their own Kafka or RabbitMQ clusters." And: "Every event must have a schema registered in the schema registry before it is published."
-   - **Consequences:** A team that needs something else asks for an exception first.
-3. Rehearse beats 4 to 6 first, on a throwaway Kafka ticket, to see the model's wording. Don't rehearse beat 3 on a throwaway page: its guardrails would stay active on DDGD, raise the beat 5 count, show in the beat 8 list, and could flag the Kafka ticket instead of ADR-016. After the rehearsal, delete the throwaway ticket and its "Proposed exception" page under ADR-016.
-4. Before each take, delete the last take's Kafka ticket, so the overview stays clean, and its "Proposed exception" page under ADR-016, so the page tree in beat 6 shows only one.
-5. Beat 3 can only be recorded once per ADR-016 page. Confirming again adds duplicate guardrails, and the modal then opens with "This page already has 2 active guardrails". To retake beat 3, retire both guardrails, delete the page, and create it again. Simpler: record beat 3 first, keep the first good take, and rehearse beats 4 to 6 after it.
-6. Old draft 4685825, from the 12 Nov exception run on DDGD-3, is private to the app, so no person can open it. No admin path to delete it exists yet. It doesn't show in any beat above, but see the gaps below for the overview.
+- **Load demo data** ran on the production install. It listed DDGD-1 (MongoDB, conflicts with a guardrail), DDGD-7 (cron job, conflicts with ADR-015) and DDGD-8 (catalogue to Postgres, ADR-007 is superseded).
+- ADR-016 ("ADR-016: Services share one event bus", page 13238273, label `adr`) is in the `DDGDEMO` space with no guardrails. Its body is in "Create ADR-016 again" below.
+- Production storage started without the dev install's data, so the old DDGD-3 exception and its draft don't show on the project page.
+- The project page lists 3 active guardrails, all from ADR-012: the two from Load demo data and a third, "All new services must use Postgres as their primary datastore". The third was already in production storage. It overlaps the first and doesn't change any beat.
 
-### Rehearsal checks
+### Right before recording
 
-- In the DDGD panel, the two ADR-012 guardrails and the two ADR-016 guardrails all apply to project DDGD. A new ticket is checked against all four. The panel's "Checking this work item against N guardrails" count will say 4, not 2. Either say "its guardrails" in beat 5, or put ADR-016's guardrails on a component and give the Kafka ticket that component.
-- With the cap raised, open DDGD-1 and DDGD-7 and click **Check again**. Their last checks ran at cap 0, so they may read "Not checked yet".
-- Look at the project overview before recording. If "Exceptions requested" lists DDGD-3 with "Proposed exception page", that link opens the old draft, which nobody can see. Don't click it on camera.
+1. The coordinator raises the production cap and deploys (see "Model calls").
+2. Open DDGD-1 and DDGD-7. Their panels have no stored check on production, so opening each one starts a check. Wait for the result: DDGD-1 should flag ADR-012, and DDGD-7 should show "No conflict with confirmed guardrails".
+3. Record beat 3 first, on ADR-016, once. Pick project DDGD for both guardrails. Beat 3 can only be recorded once per page: confirming again adds duplicates, and the modal then opens with "This page already has 2 active guardrails". To retake it, retire both guardrails, delete the page, and create it again.
+4. The panel will say it checked 5 guardrails (three from ADR-012, two from ADR-016). Say "its guardrails" in beat 5, or put ADR-016's guardrails on a component and give the Kafka ticket that component.
+5. Rehearse beats 4 to 6 on a throwaway Kafka ticket to see the model's wording. Don't rehearse beat 3 on a throwaway page: its guardrails would stay active on DDGD and show in beats 5 and 8.
+6. After the rehearsal, and before each take, delete the last Kafka ticket and its "Proposed exception" page under ADR-016.
+7. Cut beat 10 (Marketplace) until #9 is submitted.
+8. After recording, set the production cap back to 20 and deploy.
+
+### Create ADR-016 again
+
+If the page has to be made again, create it in the **Decision Drift Guard demo** space (key `DDGDEMO`) with the title "ADR-016: Services share one event bus" and the label `adr`. Body:
+
+- **Status:** Accepted, March 2026.
+- **Context:** Three teams run their own message brokers. On-call engineers cannot support all of them.
+- **Decision:** "Services must publish and consume events through the shared event bus. Teams must not run their own Kafka or RabbitMQ clusters." And: "Every event must have a schema registered in the schema registry before it is published."
+- **Consequences:** A team that needs something else asks for an exception first.
 
 ## Gaps
 
 What the video must not claim, or must cut, until these are fixed:
 
 - **Marketplace bonus (beat 10):** issues #8 and #9 are open. No listing and no review ticket exist yet. Cut beat 10 until both are done.
-- **Rovo starters:** the manifest's starters name DDGD-1, DDGD-2 and DDGD-3. On the dev site, DDGD-2 and DDGD-3 hold older work, so beat 7 types the question instead of clicking a starter. A judge on a fresh site gets DDGD-1 to 3, which match.
-- **Old draft 4685825 and DDGD-3's exception record:** the draft can only be deleted by the app, and no reset removes it or the exception record that points to it. Needs a small demo-reset change (a code PR) if the overview has to be clean.
+- **Rovo starters:** the manifest's starters name DDGD-1, DDGD-2 and DDGD-3. On the demo site, DDGD-2 and DDGD-3 hold older work, so beat 7 types the question instead of clicking a starter. A judge on a fresh site gets DDGD-1 to 3, which match.
 - **Model wording:** beats 3, 5, 6 and 7 show model output. Labels and buttons are fixed in code; the sentences the model writes are not.
 - **Not checked on the site since 9 Dec:** a full exception run with the new proposal page (PR 67), the agent verdict in the panel, and a second user's view. Rehearsal covers all three.
 - **No numbers on screen yet:** the only measured numbers are the live-eval pass rate (8 of 10 on 10 Dec, for $0.84) and the cost per run. Add them to beat 9 if there is room.

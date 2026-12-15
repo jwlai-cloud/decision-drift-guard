@@ -4,6 +4,14 @@ Newest first. History before 12 Nov is in the hub's `docs/PROGRESS.md`.
 
 
 
+## 15 Dec: demo moves to the production install
+
+- Uninstalled both development installs from `one-atlas-vzzq` and installed production (version 2) on Jira and Confluence. The app title no longer shows "(DEVELOPMENT)".
+- Ran Load demo data on production: DDGD-1, DDGD-7 and DDGD-8, as before. ADR-016 is still on the site, with no guardrails.
+- The project page lists a third ADR-012 guardrail that was already in production storage. Retiring it needs Create guardrails, which runs a paid extraction, so it stays.
+- `docs/DEMO.md` "Before recording" now targets production: the cap, the steps right before recording, and what is already done. No model calls were made.
+- Live evals need a development install, so they can't run on this site until development is installed again.
+
 ## 15 Dec: production deploy and Devpost text (#13)
 
 - Production deployed from `main`: version 2.0.0. `DDG_DAILY_CAP` is 20 and no `EVAL_TOKEN` is set. Not installed on any site; sharing is still off.
