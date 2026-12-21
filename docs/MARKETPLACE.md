@@ -11,7 +11,7 @@ The Codegeist "Best Marketplace published app" bonus needs a listing that is pub
 3. **Security contact.** The same address works. It needs an account in Atlassian's security ticket system (AMS), which Atlassian invites you to.
 4. **Two apps (ADR 0014).** Submitting an app to the Marketplace stops its sharing link, so the listing uses a separate copy of the app:
    - **Judging app** `4694d8f2-a1b7-480d-a197-9d3bc0d2a535`: the ID in `manifest.yml`. Production deployed on 15 Dec (version 2.0.0, `DDG_DAILY_CAP` 20, no `EVAL_TOKEN`) and installed on `one-atlas-vzzq` for the demo video. Its sharing link goes to the judges. **Never submit it to the Marketplace.**
-   - **Marketplace copy**: `COPY_ID` in `scripts/deploy-marketplace.sh`. Every step below is for this app.
+   - **Marketplace copy** `e80eb114-fb46-4647-ba19-9e3c822fb324`: `COPY_ID` in `scripts/deploy-marketplace.sh`. Every step below is for this app.
    - Register the copy once, in a terminal, because it asks you to accept the Atlassian Developer Terms: `scripts/deploy-marketplace.sh register`. Put the printed ID in `COPY_ID`.
    - Deploy it: `scripts/deploy-marketplace.sh forge variables set -e production DDG_DAILY_CAP 20`, then `scripts/deploy-marketplace.sh`. Redeploy the copy the same way after each production deploy of the judging app.
 5. **Sharing on, for the copy.** In the developer console, open the copy (not the judging app), then **Distribution**: turn on sharing and answer the privacy questions from "Privacy & Security tab" below.

@@ -10,7 +10,7 @@
 set -euo pipefail
 
 ORIGINAL_ID=4694d8f2-a1b7-480d-a197-9d3bc0d2a535 # judging app: never submit it to the Marketplace
-COPY_ID=                                         # Marketplace copy: set after `register`
+COPY_ID=e80eb114-fb46-4647-ba19-9e3c822fb324     # Marketplace copy: set after `register`
 
 root=$(cd "$(dirname "$0")/.." && pwd)
 if [[ "${1:-}" != register && -z "$COPY_ID" ]]; then echo "COPY_ID is empty. Run: $0 register" >&2; exit 1; fi

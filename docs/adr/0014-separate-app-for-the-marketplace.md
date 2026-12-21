@@ -10,7 +10,7 @@ Codegeist judges install Decision Drift Guard from its sharing link. The Marketp
 
 - Two Forge apps run the same code:
   - **Judging app** (`4694d8f2-a1b7-480d-a197-9d3bc0d2a535`): the ID in `manifest.yml` on `main`. Its sharing link goes to the judges. It is never submitted to the Marketplace.
-  - **Marketplace copy**: registered with `forge register`. Its ID is `COPY_ID` in `scripts/deploy-marketplace.sh`. Only this app gets a Marketplace listing.
+  - **Marketplace copy** (`e80eb114-fb46-4647-ba19-9e3c822fb324`, registered 21 Dec in the "Codegeist 2026" developer space): its ID is `COPY_ID` in `scripts/deploy-marketplace.sh`. Only this app gets a Marketplace listing.
 - `scripts/deploy-marketplace.sh` copies the repo to a temp folder, swaps the app ID and deploys the copy to production. `main` never holds the copy's ID, so `forge deploy` from the repo always deploys the judging app.
 - The copy gets the same production setting as the judging app: `DDG_DAILY_CAP` 20, no `EVAL_TOKEN`.
 
