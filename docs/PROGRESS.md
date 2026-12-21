@@ -4,6 +4,13 @@ Newest first. History before 12 Nov is in the hub's `docs/PROGRESS.md`.
 
 
 
+## 21 Dec: Marketplace copy and recording prep (#82)
+
+- A second app, `e80eb114-fb46-4647-ba19-9e3c822fb324`, gets the Marketplace listing, so the judging app's sharing link keeps working (ADR 0014). Deployed to production as 2.0.0 with `DDG_DAILY_CAP` 20, through `scripts/deploy-marketplace.sh`. Not installed anywhere.
+- The judging app's production cap is now 50 per install per day, for recording and judging: deployed as 2.1.0.
+- Checked on production: DDGD-1 flags ADR-012 with both quotes, the Rovo agent says DDGD-8 isn't blocked because ADR-007 is superseded, and Create guardrails on ADR-016 proposes three guardrails (closed without saving).
+- Rovo lists two "Decision Check" agents; the blue-icon one answers. The other is probably left over from the old development install.
+
 ## 15 Dec: demo moves to the production install
 
 - Uninstalled both development installs from `one-atlas-vzzq` and installed production (version 2) on Jira and Confluence. The app title no longer shows "(DEVELOPMENT)".
