@@ -33,7 +33,7 @@ Timings assume about 150 spoken words a minute. The voice-over counts are in bra
 
 ### 3. Pin a decision (0:30 to 1:05) [46 words]
 
-- **Click path:** on ADR-016, **••• → Apps → Create guardrails**. The modal reads "Reading the page and proposing guardrails". Cut the wait, up to a minute. Two proposals appear, each with "From the page:" and the exact quote. Pick **Drift Guard Demo (DDGD)** as the Jira project for both. Click **Confirm 2 guardrails**. The modal shows "2 guardrails saved". Click **Done**.
+- **Click path:** on ADR-016, **••• → Apps → Create guardrails**. The modal reads "Reading the page and proposing guardrails". Cut the wait, up to a minute. On 21 Dec it proposed three, each with "From the page:" and the exact quote: the event bus rule, the schema rule, and "Request an exception first if a team needs a different messaging solution". Click **Drop** on the third. Pick **Drift Guard Demo (DDGD)** as the Jira project for the other two. Click **Confirm 2 guardrails**. The modal shows "2 guardrails saved". Click **Done**.
 - **Voice-over:** "A lead opens the decision page and clicks Create guardrails. The model proposes rules, and each one must quote the page word for word, or it's dropped. I choose the Jira project each rule applies to and confirm. Nothing is checked until a person confirms it."
 - **Hold:** 2 seconds on one proposal, with its "From the page" quote.
 
@@ -59,7 +59,7 @@ Timings assume about 150 spoken words a minute. The voice-over counts are in bra
 ### 7. Beyond the guardrails: an unpinned decision and a superseded one (2:45 to 3:20) [49 words]
 
 - **Click path, part 1:** open **DDGD-7** ("Add a nightly cron job on the checkout server to clear expired carts"). In the panel, the fast check shows "No conflict with confirmed guardrails". Click **Check with the agent**. Cut the run. The panel shows "The Decision agent found a conflict with a decision".
-- **Click path, part 2:** open Rovo chat, pick the **Decision Check** agent, and type "Is DDGD-8 blocked by ADR-007?". Don't click a starter: the starters name DDGD-2 and DDGD-3, which hold older work on the demo site. The answer says no conflict, because ADR-007 is superseded by ADR-012.
+- **Click path, part 2:** open Rovo chat, pick the **Decision Check** agent (two are listed under **Browse agents**; use the one with the blue icon, which answered on 21 Dec), and type "Is DDGD-8 blocked by ADR-007?". Don't click a starter: the starters name DDGD-2 and DDGD-3, which hold older work on the demo site. The answer says no conflict, because ADR-007 is superseded by ADR-012.
 - **Hold:** 3 seconds on the Rovo answer saying ADR-007 is superseded.
 - **Voice-over:** "Not every decision has a guardrail yet. The Decision agent searches decision pages too, and finds that this cron job goes against ADR-015. The same check runs in Rovo chat, as a Rovo agent any team can ask. And a decision that was superseded never counts as a conflict."
 - **Note:** both answers come from a model, so the wording changes between runs. Record until the answer names ADR-015 (part 1) and says ADR-007 is superseded (part 2).
@@ -99,10 +99,9 @@ Timings assume about 150 spoken words a minute. The voice-over counts are in bra
 
 ### Model calls
 
-- Production's `DDG_DAILY_CAP` is 20 calls per install per day. Beats 3, 5, 6 and 7 need model calls, and opening a work item's panel with no stored check starts one.
-- Before recording, the coordinator approves a cap and sets it: `forge variables set -e production DDG_DAILY_CAP 100`, then `forge deploy -e production`.
-- Expected spend per take: about $0.04 to $0.07 per agent check run and about $0.12 per exception run (from the November runs), plus a few cents for extraction and the fast check. Budget about $0.50 for two takes. The cap counts calls, not dollars: an agent run can make up to 10 calls, and one take needs about 20 on the Jira install, so 100 covers a rehearsal and two takes.
-- After recording, set the cap back to 20 and redeploy: `forge variables set -e production DDG_DAILY_CAP 20`, then `forge deploy -e production`. Don't unset it: unset means the default of 50 calls a day.
+- Production's `DDG_DAILY_CAP` is 50 calls per install per day since 21 Dec (version 2.1.0), for recording and judging. Beats 3, 5, 6 and 7 need model calls, and opening a work item's panel with no stored check starts one.
+- Expected spend per take: about $0.04 to $0.07 per agent check run and about $0.12 per exception run (from the November runs), plus a few cents for extraction and the fast check. Budget about $0.50 for two takes. The cap counts calls, not dollars: an agent run can make up to 10 calls, and one take needs about 20 on the Jira install, so 50 covers one rehearsal and one take a day. The day resets at 00:00 UTC (08:00 AWST).
+- Keep 50 after recording: judges use the same app. Don't unset it: unset also means 50, but the variable documents the choice.
 
 ### Done on 15 Dec, with no model calls
 
@@ -113,14 +112,14 @@ Timings assume about 150 spoken words a minute. The voice-over counts are in bra
 
 ### Right before recording
 
-1. The coordinator raises the production cap and deploys (see "Model calls").
-2. Record beat 3 first, on ADR-016, once. Pick project DDGD for both guardrails. Beat 3 can only be recorded once per page: confirming again adds duplicates, and the modal then opens with "This page already has 2 active guardrails". To retake it, retire both guardrails, delete the page, and create it again.
+1. The cap is already 50 (21 Dec). On 21 Dec, DDGD-1 flagged ADR-012 with both quotes on production, the Rovo answer for DDGD-8 said ADR-007 is superseded, and Create guardrails on ADR-016 proposed three guardrails (closed without saving).
+2. Record beat 3 first, on ADR-016, once. Drop the third proposal and pick project DDGD for the other two. Beat 3 can only be recorded once per page: confirming again adds duplicates, and the modal then opens with "This page already has 2 active guardrails". To retake it, retire both guardrails, delete the page, and create it again.
 3. After beat 3, open DDGD-1 and DDGD-7. Their panels have no stored check on production, so opening each one starts a check. Opening them before beat 3 would only check them twice, since beat 3's guardrails change what they are checked against. Wait for the result: DDGD-1 should flag ADR-012, and DDGD-7 should show "No conflict with confirmed guardrails".
 4. The panel will say it checked 5 guardrails (three from ADR-012, two from ADR-016). Say "its guardrails" in beat 5, or put ADR-016's guardrails on a component and give the Kafka ticket that component.
 5. Rehearse beats 4 to 6 on a throwaway Kafka ticket to see the model's wording. Don't rehearse beat 3 on a throwaway page: its guardrails would stay active on DDGD and show in beats 5 and 8.
 6. After the rehearsal, and before each take, delete the last Kafka ticket and its "Proposed exception" page under ADR-016.
 7. Cut beat 10 (Marketplace) until #9 is submitted.
-8. After recording, set the production cap back to 20 and deploy.
+8. After recording, leave the cap at 50 for judging.
 
 ### Create ADR-016 again
 

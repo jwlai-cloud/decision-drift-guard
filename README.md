@@ -21,7 +21,7 @@ Loading demo data again is safe: it creates nothing twice.
 
 Model calls are billed to the app owner, not to the site that installs the app. These controls are for the owner. A site admin can't change them.
 
-- **Production cap: 20 model calls per install per day** (UTC day). The cap is per install, so total spend grows with the number of installs: 20 calls a day for each one. Only a lower cap, or 0, limits spend across all installs. It is set with `forge variables set -e production DDG_DAILY_CAP 20` and applies from the production deploy of 15 Dec (version 2.0.0). The code default, used when the variable is unset, is 50.
+- **Production cap: 50 model calls per install per day for the judging app, 20 for the Marketplace copy** (UTC day; ADR 0014). The cap is per install, so total spend grows with the number of installs. Only a lower cap, or 0, limits spend across all installs. It is set with `forge variables set -e production DDG_DAILY_CAP <n>` (for the copy, through `scripts/deploy-marketplace.sh forge ...`) and applies from the next production deploy. The judging app runs at 50 since 21 Dec (version 2.1.0). The code default, used when the variable is unset, is 50.
 - **AI-off switch: set the cap to 0, then deploy.**
 
   ```bash

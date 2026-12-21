@@ -87,4 +87,4 @@ The full steps are in the README.
 
 ## Cost note
 
-Model calls are billed to me, not to the site that installs the app. Production allows 20 model calls per install per day (UTC). One full walk-through of the steps above can use most of that: each automatic check is one call, and each agent run can use up to 10. Past the cap, work items show "Not checked yet" and agent runs stop with a message. Guardrails, rulings, exceptions, the overview and the Rovo actions keep working. The Decision Check Rovo agent runs on the site's own Rovo.
+Model calls are billed to me, not to the site that installs the app. Production allows 50 model calls per install per day (UTC). One full walk-through of the steps above uses a good part of that: each automatic check is one call, and each agent run can use up to 10. Past the cap, work items show "Not checked yet" and agent runs stop with a message. Guardrails, rulings, exceptions, the overview and the Rovo actions keep working. The Decision Check Rovo agent runs on the site's own Rovo.

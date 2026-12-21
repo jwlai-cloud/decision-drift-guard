@@ -9,10 +9,14 @@ The Codegeist "Best Marketplace published app" bonus needs a listing that is pub
 1. **Partner account.** Create the Marketplace partner profile with your personal account, not a work one. At least one contact must be registered in the Atlassian Developer Community. Partner verification starts as a separate ticket.
 2. **Support email.** Use a shared or alias address, not your personal inbox, for example a new Gmail alias. Put it in the listing and the partner profile.
 3. **Security contact.** The same address works. It needs an account in Atlassian's security ticket system (AMS), which Atlassian invites you to.
-4. **Production deploy.** Done on 15 Dec: version 2.0.0, with `DDG_DAILY_CAP` 20 and no `EVAL_TOKEN`. Installed on the demo site `one-atlas-vzzq` on 15 Dec (Jira and Confluence) for the demo video.
-5. **Sharing on.** Turn on sharing for the app in the developer console.
+4. **Two apps (ADR 0014).** Submitting an app to the Marketplace stops its sharing link, so the listing uses a separate copy of the app:
+   - **Judging app** `4694d8f2-a1b7-480d-a197-9d3bc0d2a535`: the ID in `manifest.yml`. Production version 2.1.0 since 21 Dec, `DDG_DAILY_CAP` 50 for recording and judging, no `EVAL_TOKEN` and installed on `one-atlas-vzzq` for the demo video. Its sharing link goes to the judges. **Never submit it to the Marketplace.**
+   - **Marketplace copy** `e80eb114-fb46-4647-ba19-9e3c822fb324`: `COPY_ID` in `scripts/deploy-marketplace.sh`. Production 2.0.0 since 21 Dec, `DDG_DAILY_CAP` 20, no `EVAL_TOKEN`, not installed on any site. The listing text below describes this app, so it says 20. Every step below is for this app.
+   - Register the copy once, in a terminal, because it asks you to accept the Atlassian Developer Terms: `scripts/deploy-marketplace.sh register`. Put the printed ID in `COPY_ID`.
+   - Deploy it: `scripts/deploy-marketplace.sh forge variables set -e production DDG_DAILY_CAP 20`, then `scripts/deploy-marketplace.sh`. Redeploy the copy the same way after each production deploy of the judging app.
+5. **Sharing on, for the copy.** In the developer console, open the copy (not the judging app), then **Distribution**: turn on sharing and answer the privacy questions from "Privacy & Security tab" below.
 6. **Assets.** Logo (144×144 PNG), banner (1120×548) and up to three highlight screenshots (1840×900) from the list below. Free apps may skip them, but listings without them look unfinished.
-7. **Fill the form** from the sections below, accept the Marketplace Partner Agreement, and submit.
+7. **Fill the form** for the copy from the sections below, accept the Marketplace Partner Agreement, and submit.
 8. **Save the ticket.** Copy the ECOHELP ticket link into the Devpost form and `docs/PROGRESS.md`, and take a screenshot of its status page: judges probably can't open the ticket.
 
 ## Listing fields
