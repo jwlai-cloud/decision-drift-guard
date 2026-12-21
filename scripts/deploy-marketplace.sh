@@ -14,6 +14,7 @@ COPY_ID=e80eb114-fb46-4647-ba19-9e3c822fb324     # Marketplace copy: set after `
 
 root=$(cd "$(dirname "$0")/.." && pwd)
 if [[ "${1:-}" != register && -z "$COPY_ID" ]]; then echo "COPY_ID is empty. Run: $0 register" >&2; exit 1; fi
+if [[ "$COPY_ID" == "$ORIGINAL_ID" ]]; then echo "COPY_ID is the judging app's ID" >&2; exit 1; fi
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 # ponytail: -c clones files on APFS, so node_modules (over 1 GB) copies in seconds; plain copy elsewhere.
@@ -24,12 +25,13 @@ cd "$tmp"
 if [[ "${1:-}" == register ]]; then
   # Interactive: the developer accepts the Atlassian Developer Terms here.
   forge register "Decision Drift Guard"
-  new=$(grep -o 'app/[0-9a-f-]*' manifest.yml | cut -d/ -f2)
-  [[ "$new" != "$ORIGINAL_ID" ]] || { echo "register did not change the app ID" >&2; exit 1; }
+  new=$(grep -o 'app/[0-9a-f-]*' manifest.yml | cut -d/ -f2 || true)
+  [[ -n "$new" && "$new" != "$ORIGINAL_ID" ]] || { echo "register did not change the app ID" >&2; exit 1; }
   echo "Copy app ID: $new. Put it in COPY_ID in scripts/deploy-marketplace.sh."
   exit 0
 fi
 
 perl -pi -e "s{app/$ORIGINAL_ID}{app/$COPY_ID}" manifest.yml
-grep -q "app/$COPY_ID" manifest.yml || { echo "could not set the copy's ID in manifest.yml" >&2; exit 1; }
-if [[ "${1:-}" == forge ]]; then "$@"; else forge deploy -e production --non-interactive "$@"; fi
+# Deploy only if the copy's ID is in and the judging app's ID is gone.
+if ! grep -q "app/$COPY_ID" manifest.yml || grep -q "$ORIGINAL_ID" manifest.yml; then echo "could not set the copy's ID in manifest.yml" >&2; exit 1; fi
+if [[ "${1:-}" == forge ]]; then "$@"; else forge deploy -e production --non-interactive ${@+"$@"}; fi
